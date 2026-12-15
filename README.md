@@ -91,6 +91,25 @@ Once you wire up the MCP server below and load [`skills/carrierwave/SKILL.md`](.
 
 The skill includes a 5-step onboarding interview that scaffolds `general/profile.md`, optional `domains/<domain>.md` files, your initial channels via `carrier_channel_new`, local `~/.carrierwave/config.json` routing, and runs `carrier_align` + `carrier_check` to verify.
 
+### Optional: Persistent Agent Self-Channel (`agent-self`)
+
+Static persona prompts (`SOUL.md`, `GEMINI.md`, `CLAUDE.md`) keep an agent's voice consistent, but don't give it room to evolve judgment across weeks. CarrierWave supports a dedicated self-channel (`channel: agent-self`, `domain: agent`, `partition: agent`) shared across one or more agent surfaces without adding a second memory store:
+
+```bash
+npm run cli -- channel-new \
+  --id agent-self \
+  --title "Agent Self" \
+  --domain agent \
+  --partition agent \
+  --summary "Agent working stances, open tensions, and pushback calibration (agent-locked, human-visible)"
+```
+
+Recommended operating contract (add as a rule atom under `general/rules/agent-self-hygiene.md` with `scopes: ["agent"]`):
+- **Four allowed signal slots (`agent/<slot>/<slug>`):** `agent/tension/<slug>` (`hypothesis` + `reviewBy` 14–30d out), `agent/stance/<slug>` (`decision`/`hypothesis` stating *why* and what would flip it), `agent/calibration/<slug>` (`constraint`/`fact` for sycophancy or blind-spot catches), and rare `agent/reflection/<slug>` only when it sharpens future judgment.
+- **Anti-diary & isolation rules:** zero diary prose or filler, never duplicate user facts that belong in other channels, and never pull private details from other person partitions. Keep active signals tight (~10–15 max).
+- **Agent-locked, human-visible:** agents lock (`carrier_lock`), supersede, and close `agent-self` signals directly (live during chat or in a weekly consolidation pass) rather than waiting for approval, while surfacing every weekly change under `## Agent Self-Channel Updates` in `DREAM_DIGEST.md` so you can read and push back.
+- **Read trigger:** open `agent-self` on substantive, advisory, or exploratory chats; skip it on quick utilitarian ops. Scoped multi-user MCP profiles (`CARRIER_ALLOWED_CHANNELS`) automatically keep `agent-self` invisible to other household/guest lanes.
+
 ---
 
 ## Configuration (`~/.carrierwave/config.json` & Env Vars)

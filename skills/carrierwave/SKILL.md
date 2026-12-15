@@ -17,7 +17,7 @@ Vault markdown (`~/Documents/CarrierWave`) is the human-readable state; Layer 0 
 |---|---|---|
 | **Directory** | Tier 0 always-on map (general profile + active channel list) | `DIRECTORY.md` |
 | **Channel** | Flat 1-level isolated topic workspace | `channels/<id>/` |
-| **Partition** | Hard isolation boundary (e.g. `alex`, `sam`, `project-a`) | Frontmatter on channel & signals |
+| **Partition** | Hard isolation boundary (e.g. `alex`, `sam`, `agent`, `project-a`) | Frontmatter on channel & signals |
 | **Projection** | Single auto-compiled hot view (rules, Needs Review, locked signals, log tails, checkpoints) | `channels/<id>/projection.md` |
 | **Signal** | Atomic `fact | decision | hypothesis | constraint` with `sourceRef` | `channels/<id>/signals/*.md` |
 | **Log** | Append-only time-series table (workouts, weight, vitals, doses, events) | `channels/<id>/logs/*.md` |
@@ -35,6 +35,7 @@ Vault markdown (`~/Documents/CarrierWave`) is the human-readable state; Layer 0 
    - **High-frequency intraday scratch logs** (individual meals, daily habit checkmarks) → daily notes (do not spam CarrierWave logs with intraday rows).
    - **Cross-day numeric/event trends** (`weight`, `vitals`, `workouts`, `prs`, `doses`, `events`) → `carrier_log` (last 5 rows auto-project into `projection.md` as the live "most current" view — never create daily Signals for these).
    - **Standing baselines, stacks, targets, protocols, & durable decisions** → `carrier_lock` (explicit confirmation) or `carrier_capture` (`status: provisional` before compaction / idle). When the user explicitly calls out `Lesson learned:`, `How we work:`, `Rule:`, or a standing `do` / `do not` preference, capture it live with `sourceRef` (use `archive://<relPath>#L<line>` when extracting from raw archive).
+   - **Optional agent self-channel (`agent-self`, partition `agent`):** if the vault includes an `agent-self` channel, open it at the start of substantive, advisory, or exploratory chats (skip on quick utilitarian tasks). Agents lock (`carrier_lock`), supersede, and close signals here directly (`agent/tension/<slug>`, `agent/stance/<slug>`, `agent/calibration/<slug>`, rare `agent/reflection/<slug>`) to maintain living judgment across sessions — zero diary prose, ~10–15 active signals max, never pull private details from secondary person partitions, and surface weekly changes in `DREAM_DIGEST.md` so the human can review and push back.
    - **Dream Digest review:** Overnight dreaming writes pending provisional candidates to `DREAM_DIGEST.md`; when the user asks to review dream items, open `DREAM_DIGEST.md` and confirm (`carrier_lock`) or discard (`carrier_reject`) each one.
    - Completed chapters / expired plans → `carrier_close`.
 6. **Never hand-edit `DIRECTORY.md` or `projection.md`** — every write verb runs `carrier_align` automatically.
@@ -47,5 +48,5 @@ When the user asks to set up a new CarrierWave vault (or `carrier_directory` ret
 1. **General profile (`general/profile.md`):** ask for 3–5 concise always-on pointers (household/role, machines/harnesses used, top active areas) and write them into `general/profile.md`.
 2. **Domains & channels:** propose clean top-level domains (`health`, `projects`, `career`, `writing`, `inbox`, plus any custom lane they want) and map their active topics to flat 1-level channel slugs (`channels/<id>/`).
 3. **Partitions & relays:** assign a dedicated partition to every person (e.g. `alex`, `sam`) and every distinct project (e.g. `acme-app`) so signals and FTS5 search never bleed across boundaries. Add `relays: ["general/household"]` on channels that share household context.
-4. **Scaffold via tools:** create each channel with `carrier_channel_new` (pass `--domain`, `--partition`, `--summary`, and `--cwd` for coding projects), create optional `domains/<domain>.md` lens files for domains with standing reasoning rules, and create an `inbox` channel for untriaged captures.
+4. **Scaffold via tools:** create each channel with `carrier_channel_new` (pass `--domain`, `--partition`, `--summary`, and `--cwd` for coding projects), create optional `domains/<domain>.md` lens files for domains with standing reasoning rules, create an `inbox` channel for untriaged captures, and ask if they want an optional `agent-self` channel (`domain: agent`, `partition: agent`, plus a `general/rules/agent-self-hygiene.md` rule atom) for persistent agent continuity.
 5. **Local routing & verification:** offer to populate untracked `~/.carrierwave/config.json` (`personPartitions`, `partitionRoutes`, `personalVaultPath`) so automated Archive ingestion routes transcripts into the right partitions, then run `carrier_align` and `carrier_check` to confirm `0` errors.
