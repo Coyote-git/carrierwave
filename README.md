@@ -52,7 +52,7 @@ Layer 0 — Archive (Crash-safe immutable raw transcripts, outside Obsidian Sync
 Requires **Node.js 22+**.
 
 ```bash
-git clone https://github.com/Coyotes-Commits/carrierwave.git
+git clone https://github.com/Coyote-git/carrierwave.git
 cd carrierwave
 npm install
 npm run build
