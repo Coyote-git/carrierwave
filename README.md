@@ -1,0 +1,182 @@
+# CarrierWave (`carrierwave` v3)
+
+**Files-first personal memory architecture: immutable raw Archive + append-only Logs + atomic Signals + deterministic Projections.**
+
+Chat is not the system of record. CarrierWave splits memory into four clean layers over plain Obsidian-compatible Markdown and a zero-dependency local SQLite FTS5 index, usable from any harness via CLI (`carrier`) or built-in stdio MCP (`carrier_*` — Hermes, Claude Code, Codex, Antigravity CLI, Cursor, or custom agents).
+
+> Source-available (**PolyForm Noncommercial 1.0.0**) — free for personal, non-commercial use. See [LICENSE](./LICENSE) and [NOTICE](./NOTICE).
+
+---
+
+## Architecture (Four Layers)
+
+```
+Layer 3 — Projections (Auto-compiled, hot, budgeted — never hand-edited)
+  DIRECTORY.md                     Tier 0 always-on map (~500 tokens: profile + flat channel router)
+  channels/<id>/projection.md      Single compiled view per channel:
+                                     - Needs Review banner (provisional + expired reviewBy)
+                                     - Composed rules & channel notes
+                                     - Locked Signals (short/pinned verbatim; >240 chars click-to-expand -> signals/<id>.md)
+                                     - Layer 1 Log tails (last 5 rows auto-project as "most current")
+                                     - Zero-loss logarithmic Checkpoint timeline (latest 4 + older era rollups)
+
+Layer 2 — Signals & Checkpoints (Atomic state with provenance)
+  channels/<id>/signals/*.md       Atomic fact | decision | hypothesis | constraint
+                                   (status: locked | provisional | superseded | closed | rejected; optional summary & pin)
+  channels/<id>/checkpoints/*.md   Immutable sitting summaries pointing to Layer 0 Archive (optional _eras.md cache)
+
+Layer 1 — Logs (Append-only time-series tables)
+  channels/<id>/logs/*.md          Structured cross-day metrics (workouts, PRs, weight, vitals, doses, events)
+
+Layer 0 — Archive (Crash-safe immutable raw transcripts, outside Obsidian Sync)
+  ~/CarrierWaveRaw/<host>/<source>/  Watermark-ingested JSONL (Hermes profiles, iMessage, Telegram, Claude Code, AGY)
+  ~/.carrierwave/index.db            Derived SQLite FTS5 index (Node 22 built-in node:sqlite; 100% rebuildable)
+```
+
+---
+
+## Core Design Principles
+
+1. **LLM owns judgment; deterministic code owns bookkeeping.** Agents decide *what* changed and write atomic Signals; the deterministic engine validates keys, links `supersedes` ↔ `supersededBy`, catches partition leaks, expired `reviewBy` dates, keyword conflicts, and oversized projections (`PROJECTION_OVERSIZED` >24k chars), compiles `projection.md` + `DIRECTORY.md`, and rebuilds the SQLite FTS5 index.
+2. **Progressive disclosure + click-to-expand:** Load Tier 0 (`DIRECTORY.md`) → infer topic → `open <channel>` (+1 layer) → read full `signals/<id>.md`, `checkpoints/...`, or `search` Archive/Logs on demand. Long signals (>240 chars, unless `pin: true`) collapse to a 1-line headline + `→ signals/<id>.md` in `projection.md`, keeping hot projections comfortably below ~30k-char harness truncation limits with zero data loss.
+3. **Zero-loss logarithmic checkpoint eras:** Raw checkpoint files stay untouched on disk forever. `projection.md` renders the latest 4 checkpoints individually and rolls older months into logarithmic era buckets (newest 2 older months as 1-month eras, older months merged into power-of-two multi-month eras) with exact `→ expand: checkpoints/<first>.md .. <last>.md` pointers.
+4. **Provisional auto-capture + conversational lock:** Pre-compaction, idle sweeps, or overnight dreaming land Signals as `status: provisional`, surfaced in a **Needs Review** banner (and `DREAM_DIGEST.md`) until confirmed (`lock`) or dismissed (`reject`).
+5. **Hard partition isolation + code-enforced MCP scoping:** People and projects never blend silently. Cross-channel links require explicit `relays`. Separate profiles (e.g. household members) can be locked down at the MCP server layer via `CARRIER_ALLOWED_CHANNELS` and `CARRIER_WRITE_CHANNELS`.
+6. **Subagents are read-only:** Subagents may read (`directory`, `open`, `search`) freely and return findings to the parent session instead of calling write tools.
+7. **Zero runtime npm dependencies:** Built on Node 22 (`node:sqlite` + FTS5) with a built-in stdio JSON-RPC 2.0 MCP server.
+
+---
+
+## 60-Second Quick Start
+
+Requires **Node.js 22+**.
+
+```bash
+git clone https://github.com/Coyotes-Commits/carrierwave.git
+cd carrierwave
+npm install
+npm run build
+npm test
+
+# Initialize a fresh vault at ~/Documents/CarrierWave
+npm run cli -- init
+npm run cli -- channel-new --title "Acme App" --domain projects --partition acme-app
+npm run cli -- lock acme-app \
+  --key acme-app/cache/window-ms \
+  --kind decision \
+  --body "Cache window locked at 64ms for consistent frame pacing." \
+  --source "chat://design-session"
+npm run cli -- open acme-app
+```
+
+---
+
+## Configuration (`~/.carrierwave/config.json` & Env Vars)
+
+All personal routing, vault paths, and household partition lists stay local in `~/.carrierwave/config.json` (never committed to the repo):
+
+```json
+{
+  "host": "laptop",
+  "personalVaultPath": "~/Documents/MyObsidianVault",
+  "sharedSoulPath": "~/Documents/MyObsidianVault/Shared-How-to-Think.md",
+  "personPartitions": ["alex", "sam"],
+  "defaultMessagingPartition": "alex",
+  "partitionRoutes": [
+    { "matchField": "profile", "pattern": "^sam$", "partition": "sam", "channelHint": "sam-health" },
+    { "matchField": "display_name", "pattern": "sam", "partition": "sam", "channelHint": "sam-health" },
+    { "matchField": "cwd", "pattern": "acme[_-]app", "partition": "acme-app", "channelHint": "acme-app" }
+  ]
+}
+```
+
+### Environment Variables (optional)
+
+| Env Var | Default | Role |
+|---|---|---|
+| `CARRIER_VAULT` | `~/Documents/CarrierWave` | Lean Obsidian-synced Markdown vault |
+| `CARRIER_ARCHIVE` | `~/CarrierWaveRaw` | Immutable raw transcript Archive (synced via rsync/NAS, not Obsidian Sync) |
+| `CARRIER_INDEX` | `~/.carrierwave/index.db` | Derived SQLite FTS5 index |
+| `CARRIER_HOST` | auto (`mbp` / `mini` / hostname) | Host namespace for zero-collision multi-machine Archive writes |
+| `CARRIER_PERSONAL_VAULT` | unset | Optional secondary Obsidian vault for `vault://` provenance URIs |
+| `CARRIER_ALLOWED_CHANNELS` | unset (all) | Comma-separated read allowlist enforced by the MCP server |
+| `CARRIER_WRITE_CHANNELS` | unset (all allowed) | Comma-separated write allowlist enforced by the MCP server (subset of allowed) |
+
+---
+
+## CLI Verbs
+
+```bash
+# Setup & navigation
+npm run cli -- init
+npm run cli -- channel-new --title "Acme App" --domain projects --partition acme-app
+npm run cli -- directory
+npm run cli -- open acme-app
+
+# Write & review
+npm run cli -- log alex-health workouts --row '{"date":"2026-12-03","workout":"Upper A","volume":"32000 lb"}'
+npm run cli -- capture acme-app --key acme-app/cache/window-ms --kind decision --body "Test 64ms cache window" --source "chat://2026-12-03"
+npm run cli -- lock acme-app --all
+npm run cli -- close acme-app <signalId> --reason "shipped"
+
+# Deterministic validation, alignment & search
+npm run cli -- check                                     # catches dup keys, leaks, expired reviewBy, oversized projections
+npm run cli -- align                                     # alias: compile
+npm run cli -- search "cache window" --partition acme-app
+
+# Crash-safe Archive ingestion & completeness audit
+npm run cli -- ingest --source all                       # hermes (all profiles) | claude | agy
+npm run cli -- doctor
+```
+
+---
+
+## MCP Server (Any Harness)
+
+Run the built-in stdio JSON-RPC 2.0 MCP server:
+
+```bash
+node --no-warnings server/dist/cli.js mcp
+```
+
+Exposes 13 native tools: `carrier_directory`, `carrier_open`, `carrier_search`, `carrier_log`, `carrier_capture`, `carrier_lock`, `carrier_close`, `carrier_reject`, `carrier_check`, `carrier_align`, `carrier_channel_new`, `carrier_doctor`, and `carrier_ingest`.
+
+### Claude Code / Antigravity / Cursor (JSON `mcpServers`)
+
+```json
+{
+  "mcpServers": {
+    "carrierwave": {
+      "command": "node",
+      "args": ["--no-warnings", "/absolute/path/to/carrierwave/server/dist/cli.js", "mcp"]
+    }
+  }
+}
+```
+
+### Hermes / Scoped Multi-User Profiles (YAML)
+
+For isolated profiles (e.g. a spouse or collaborator with read/write access to one channel and read-only access to a shared channel):
+
+```yaml
+mcp_servers:
+  carrierwave:
+    command: /opt/homebrew/bin/node
+    args: ["--no-warnings", "/absolute/path/to/carrierwave/server/dist/cli.js", "mcp"]
+    env:
+      CARRIER_ALLOWED_CHANNELS: "member-health,shared-care"
+      CARRIER_WRITE_CHANNELS: "member-health"
+```
+
+When scoped, the server filters `carrier_directory` and `carrier_search` to allowed channels/partitions, hard-rejects writes outside `CARRIER_WRITE_CHANNELS`, and disables `carrier_channel_new`, `carrier_doctor`, and `carrier_ingest`.
+
+See [`skills/carrierwave/SKILL.md`](./skills/carrierwave/SKILL.md) for the portable agent instruction skill.
+
+---
+
+## Automation Scripts (`scripts/`)
+
+- **`scripts/sync-archive.sh`** — Offline-safe `rsync` over Tailscale (satellite machines ↔ always-on hub → NAS mirror). Each host writes only to its own `<host>/` subfolder to guarantee zero duplicates.
+- **`scripts/install-sweeper.sh`** — Installs a macOS LaunchAgent (`com.carrierwave.ingest`) running `carrier ingest && sync-archive.sh` every 10 minutes across all local Hermes profile DBs, Claude Code JSONLs, and Antigravity CLI transcripts.
+- **`scripts/dream-scan.py`** — Stage 1 deterministic dreaming pre-filter (0 LLM tokens): scans newly appended Layer 0 Archive turns for explicit rules/lessons (`lesson learned`, `how we work`, `rule:`) and `do` / `do not` directives, emits ±2-turn candidate windows with exact `archive://<relPath>#L<line>` pointers, provides a bounded `--context <relPath> <line> --radius 12` expander (25 turns max) for Stage 2 LLM review, and uses crash-safe `--seed` / `--commit` watermarks.
+- **`scripts/sync-soul.py`** — Keeps marker-delimited shared agent instruction blocks synced from one canonical Markdown note (`sharedSoulPath` in `~/.carrierwave/config.json` or `CARRIER_SHARED_SOUL`) across multiple local Hermes profiles.

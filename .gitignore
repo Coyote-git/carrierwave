@@ -1,0 +1,14 @@
+node_modules/
+server/dist/
+.DS_Store
+*.log
+.env
+.env.*
+.tapestry/
+.grok/
+*.err
+# Local absolute vault config (optional)
+data/tapestry-config.json
+# Never commit a real memory vault
+vault/
+*.vault/

@@ -1,0 +1,327 @@
+/**
+ * Deterministic vault checker (the Librarian / schema validator).
+ * Catches graph drift, partition leaks, duplicate active keys, expired plans,
+ * broken supersession chains, missing provenance, and keyword conflicts — zero LLM tokens.
+ */
+import fsSync from "node:fs";
+import { channelFile, loadConfig, resolveSourceRef } from "./paths.js";
+import { listChannels, loadChannel } from "./vault.js";
+import { isActiveStatus, listSignals, signalAspect } from "./signals.js";
+import { isNoiseClaimBody } from "./claimNoise.js";
+import type { CarrierConfig, Channel, Diagnostic, Signal } from "./types.js";
+
+// Soft ceiling below ~30k-char tool-output truncation thresholds in common CLI harnesses
+const PROJECTION_WARN_CHARS = 24_000;
+
+async function resolvePersonPartitions(cfg: CarrierConfig): Promise<Set<string>> {
+  if (cfg.personPartitions && cfg.personPartitions.length > 0) {
+    return new Set(cfg.personPartitions.map((p) => p.toLowerCase()));
+  }
+  const channels = await listChannels({ includeArchived: true });
+  const set = new Set<string>();
+  for (const ch of channels) {
+    if (ch.domain === "health" && ch.partition && !["general", "main"].includes(ch.partition)) {
+      set.add(ch.partition.toLowerCase());
+    }
+  }
+  return set;
+}
+
+function todayIso(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+/**
+ * Detect likely cross-partition data leakage inside person-partitioned channels.
+ * Example: an "Alex side (per daily log): ..." paragraph sitting inside partition: sam.
+ */
+function detectCrossPartitionLeak(
+  channel: Channel,
+  sig: Signal,
+  personPartitions: Set<string>,
+): string | null {
+  if (!personPartitions.has(channel.partition.toLowerCase())) return null;
+  const lower = sig.body.toLowerCase();
+  for (const other of personPartitions) {
+    if (other === channel.partition.toLowerCase()) continue;
+    // Flag explicit section-level bleed ("alex side", "alex stack:", "sam protocol:")
+    // while ignoring benign relational mentions ("alex snoring", "sam report").
+    const leakRe = new RegExp(
+      `\\b${other}\\s+(side|stack|protocol|supplement|doses?|labs?|panel)\\b|\\b${other}\\s*:\\s*\\d`,
+      "i",
+    );
+    if (leakRe.test(lower)) {
+      return other;
+    }
+  }
+  return null;
+}
+
+/**
+ * Detect potential semantic contradictions when a recently updated active signal on aspect X
+ * has another older active signal in the same channel mentioning X (e.g. `protocol-a` updated
+ * to "start next month" while `near-term-plan` still says "Held: ... protocol-a").
+ */
+function detectKeywordConflicts(channel: Channel, active: Signal[]): Diagnostic[] {
+  const out: Diagnostic[] = [];
+  const holdRe = /\b(held|hold|paused|not started|stopped|off)\b/i;
+  const startRe = /\b(start(?:ing)?|active|live|running|daily|confirmed)\b/i;
+
+  for (const sig of active) {
+    const aspect = signalAspect(sig.key);
+    if (!aspect || aspect.length < 5 || /^(general|main|plan|notes|status|summary)$/.test(aspect)) {
+      continue;
+    }
+    const aspectToken = aspect.replace(/-/g, "[-\\s]?");
+    let aspectRe: RegExp;
+    try {
+      aspectRe = new RegExp(`\\b${aspectToken}\\b`, "i");
+    } catch {
+      continue;
+    }
+    const sigStarts = startRe.test(sig.body) && !holdRe.test(sig.body.slice(0, 120));
+    const sigHolds = holdRe.test(sig.body.slice(0, 120));
+
+    for (const other of active) {
+      if (other.id === sig.id || other.key === sig.key) continue;
+      // Only flag when `other` is older than `sig` (tie-break by createdAt then id)
+      const cmp =
+        other.updatedAt.localeCompare(sig.updatedAt) ||
+        other.createdAt.localeCompare(sig.createdAt) ||
+        other.id.localeCompare(sig.id);
+      if (cmp >= 0) continue;
+      if (!aspectRe.test(other.body)) continue;
+
+      const otherHolds = holdRe.test(other.body);
+      const otherStarts = startRe.test(other.body);
+
+      if ((sigStarts && otherHolds) || (sigHolds && otherStarts)) {
+        out.push({
+          code: "KEYWORD_CONFLICT",
+          severity: "warn",
+          channel: channel.id,
+          signalId: other.id,
+          key: other.key,
+          relatedIds: [sig.id],
+          message: `Possible stale contradiction: newer signal \`${sig.key}\` (${sig.updatedAt.slice(0, 10)}) may conflict with older active signal \`${other.key}\` (${other.updatedAt.slice(0, 10)}) mentioning "${aspect}".`,
+        });
+      }
+    }
+  }
+  return out;
+}
+
+export async function checkChannel(channelId: string): Promise<Diagnostic[]> {
+  const cfg = loadConfig();
+  const channel = await loadChannel(channelId);
+  const personPartitions = await resolvePersonPartitions(cfg);
+  const all = await listSignals(channelId, { status: "all" });
+  const active = all.filter((s) => isActiveStatus(s.status));
+  const byId = new Map(all.map((s) => [s.id, s]));
+  const diags: Diagnostic[] = [];
+  const today = todayIso();
+
+  // 1. Duplicate active keys
+  const activeByKey = new Map<string, Signal[]>();
+  for (const s of active) {
+    if (!s.key) continue;
+    const arr = activeByKey.get(s.key) || [];
+    arr.push(s);
+    activeByKey.set(s.key, arr);
+  }
+  for (const [key, list] of activeByKey.entries()) {
+    if (list.length > 1) {
+      diags.push({
+        code: "DUPLICATE_ACTIVE_KEY",
+        severity: "error",
+        channel: channel.id,
+        key,
+        relatedIds: list.map((s) => s.id),
+        message: `${list.length} active signals share key \`${key}\` (${list.map((s) => s.id).join(", ")}). Supersede or merge so only one is active.`,
+      });
+    }
+  }
+
+  for (const s of all) {
+    // 2. Partition integrity
+    if (s.partition !== channel.partition) {
+      diags.push({
+        code: "PARTITION_MISMATCH",
+        severity: "error",
+        channel: channel.id,
+        signalId: s.id,
+        key: s.key,
+        message: `Signal partition \`${s.partition}\` does not match channel partition \`${channel.partition}\`.`,
+      });
+    } else if (s.key && !s.key.startsWith(`${channel.partition}/`)) {
+      diags.push({
+        code: "PARTITION_MISMATCH",
+        severity: "warn",
+        channel: channel.id,
+        signalId: s.id,
+        key: s.key,
+        message: `Signal key \`${s.key}\` does not start with partition prefix \`${channel.partition}/\`.`,
+      });
+    }
+
+    // 3. Supersession chain integrity
+    if (s.supersedes) {
+      const prev = byId.get(s.supersedes);
+      if (!prev) {
+        diags.push({
+          code: "BROKEN_SUPERSEDES_REF",
+          severity: "warn",
+          channel: channel.id,
+          signalId: s.id,
+          key: s.key,
+          message: `Signal references missing predecessor \`${s.supersedes}\`.`,
+        });
+      } else if (prev.status !== "superseded" || prev.supersededBy !== s.id) {
+        diags.push({
+          code: "ONE_WAY_SUPERSEDE",
+          severity: "error",
+          channel: channel.id,
+          signalId: s.id,
+          relatedIds: [prev.id],
+          message: `Signal supersedes \`${prev.id}\`, but predecessor has status=\`${prev.status}\` and supersededBy=\`${prev.supersededBy}\`.`,
+        });
+      }
+    }
+
+    if (!isActiveStatus(s.status)) continue;
+
+    // 4. Provisional pending review
+    if (s.status === "provisional") {
+      diags.push({
+        code: "PROVISIONAL_PENDING",
+        severity: "info",
+        channel: channel.id,
+        signalId: s.id,
+        key: s.key,
+        message: `Provisional signal \`${s.key}\` awaiting confirmation (lock or reject).`,
+      });
+    }
+
+    // 5. Cross-partition content bleed
+    const leaked = detectCrossPartitionLeak(channel, s, personPartitions);
+    if (leaked) {
+      diags.push({
+        code: "CROSS_PARTITION_LEAK",
+        severity: "warn",
+        channel: channel.id,
+        signalId: s.id,
+        key: s.key,
+        message: `Signal in partition \`${channel.partition}\` appears to contain section-level data for partition \`${leaked}\`. Split into separate partitions or general/household.`,
+      });
+    }
+
+    // 6. Provenance check
+    if (!s.sourceRef) {
+      diags.push({
+        code: "MISSING_SOURCE_REF",
+        severity: "warn",
+        channel: channel.id,
+        signalId: s.id,
+        key: s.key,
+        message: `Active signal \`${s.key}\` has no sourceRef provenance pointer.`,
+      });
+    } else {
+      const resolved = resolveSourceRef(s.sourceRef, cfg);
+      if (resolved.checkable && (!resolved.filePath || !fsSync.existsSync(resolved.filePath))) {
+        diags.push({
+          code: "UNRESOLVABLE_SOURCE_REF",
+          severity: "warn",
+          channel: channel.id,
+          signalId: s.id,
+          key: s.key,
+          message: `sourceRef \`${s.sourceRef}\` does not resolve to an existing file on disk.`,
+        });
+      }
+    }
+
+    // 7. Expired time-boxed reviewBy date
+    if (s.reviewBy && s.reviewBy < today) {
+      diags.push({
+        code: "EXPIRED_REVIEW_BY",
+        severity: "warn",
+        channel: channel.id,
+        signalId: s.id,
+        key: s.key,
+        message: `Signal \`${s.key}\` passed reviewBy date ${s.reviewBy}. Confirm, update, or close.`,
+      });
+    }
+
+    // 8. Atomicity & noise hygiene
+    if (isNoiseClaimBody(s.body)) {
+      diags.push({
+        code: "NOISE_SIGNAL",
+        severity: "warn",
+        channel: channel.id,
+        signalId: s.id,
+        key: s.key,
+        message: `Signal \`${s.key}\` looks like transcript/admin noise: "${s.body.slice(0, 70)}".`,
+      });
+    } else if (s.body.length > 750) {
+      diags.push({
+        code: "NON_ATOMIC_BODY",
+        severity: "warn",
+        channel: channel.id,
+        signalId: s.id,
+        key: s.key,
+        message: `Signal \`${s.key}\` is ${s.body.length} chars (non-atomic composite). Consider splitting into atomic signals or moving tabular data to logs/.`,
+      });
+    }
+  }
+
+  // 9. Keyword contradiction check across active signals
+  diags.push(...detectKeywordConflicts(channel, active));
+
+  // 10. Projection size budget warning (avoid ~30k-char harness tool-output truncation)
+  const projPath = channelFile(channel.id, "projection.md");
+  if (fsSync.existsSync(projPath)) {
+    try {
+      const projChars = fsSync.readFileSync(projPath, "utf8").length;
+      if (projChars > PROJECTION_WARN_CHARS) {
+        diags.push({
+          code: "PROJECTION_OVERSIZED",
+          severity: "warn",
+          channel: channel.id,
+          message: `projection.md is ${projChars.toLocaleString()} chars (exceeds ${PROJECTION_WARN_CHARS.toLocaleString()}-char harness-safe budget). Consider tightening verbose signals or moving detail to Obsidian notes with sourceRef.`,
+        });
+      }
+    } catch {
+      /* ignore unreadable projection */
+    }
+  }
+
+  return diags;
+}
+
+export async function checkVault(opts: { channel?: string } = {}): Promise<{
+  ok: boolean;
+  errorCount: number;
+  warnCount: number;
+  infoCount: number;
+  diagnostics: Diagnostic[];
+}> {
+  const channels = opts.channel
+    ? [await loadChannel(opts.channel)]
+    : await listChannels({ includeArchived: false });
+
+  const diagnostics: Diagnostic[] = [];
+  for (const ch of channels) {
+    diagnostics.push(...(await checkChannel(ch.id)));
+  }
+
+  const errorCount = diagnostics.filter((d) => d.severity === "error").length;
+  const warnCount = diagnostics.filter((d) => d.severity === "warn").length;
+  const infoCount = diagnostics.filter((d) => d.severity === "info").length;
+
+  return {
+    ok: errorCount === 0,
+    errorCount,
+    warnCount,
+    infoCount,
+    diagnostics,
+  };
+}

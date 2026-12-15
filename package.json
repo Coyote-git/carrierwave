@@ -1,0 +1,29 @@
+{
+  "name": "carrierwave",
+  "version": "3.0.0",
+  "private": false,
+  "description": "CarrierWave — files-first personal memory architecture: Layer 0 Archive, Layer 1 Logs, Layer 2 Signals, Layer 3 deterministic Projections + Directory, CLI & MCP server (source-available, non-commercial)",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "author": "Coyote-git",
+  "repository": {
+    "type": "git",
+    "url": "https://git.coyotes.cloud/coyotes/carrierwave.git"
+  },
+  "type": "module",
+  "bin": {
+    "carrier": "./server/dist/cli.js",
+    "carrierwave": "./server/dist/cli.js"
+  },
+  "scripts": {
+    "cli": "NODE_OPTIONS='--no-warnings' tsx server/src/cli.ts",
+    "mcp": "NODE_OPTIONS='--no-warnings' tsx server/src/cli.ts mcp",
+    "build": "tsc -p tsconfig.json",
+    "test": "NODE_OPTIONS='--no-warnings' tsx --test --test-concurrency=1 server/test/**/*.test.ts",
+    "test:unit": "NODE_OPTIONS='--no-warnings' tsx --test --test-concurrency=1 server/test/**/*.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.15",
+    "tsx": "^4.20.3",
+    "typescript": "^5.8.3"
+  }
+}
