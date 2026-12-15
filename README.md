@@ -71,6 +71,28 @@ npm run cli -- open acme-app
 
 ---
 
+## Designing Your Vault (Domains, Channels & Partitions)
+
+CarrierWave keeps storage **flat on disk** (`channels/<id>/`) and groups channels visually by `domain` inside `DIRECTORY.md`:
+
+- **Domains** are broad category lanes (`health`, `projects`, `career`, `writing`, `inbox`, or any custom slug you pass to `--domain`). Optionally add `domains/<domain>.md` for shared domain reasoning/lenses that apply to every channel in that lane.
+- **Channels** are 1-level isolated workspaces (`channels/<id>/`) — one per person, active project, or ongoing focus area. Each gets its own compiled `projection.md`, atomic `signals/`, append-only `logs/`, and `checkpoints/`.
+- **Partitions** are hard isolation boundaries enforced in `projection.md`, `carrier search`, and `carrier check`:
+  - Give **each person** their own partition (e.g. `alex-health` → `partition: alex`, `sam-health` → `partition: sam`).
+  - Give **each distinct project** its own partition (e.g. `acme-app` → `partition: acme-app`).
+  - Use `relays: ["general/household"]` in `channel.md` whenever two partitions intentionally share a common reference doc without blending signals.
+- **General Profile & Rules:** edit `general/profile.md` (3–5 bullet high-level life/machine pointers that always project into Tier 0 `DIRECTORY.md`) and optionally add standing rule atoms under `general/rules/*.md`.
+
+### Agent-Guided Onboarding (Recommended)
+
+Once you wire up the MCP server below and load [`skills/carrierwave/SKILL.md`](./skills/carrierwave/SKILL.md), you don't have to hand-craft folders — just ask your agent:
+
+> *"Set up my CarrierWave vault — interview me to design my profile, domains, channels, partitions, and routing config."*
+
+The skill includes a 5-step onboarding interview that scaffolds `general/profile.md`, optional `domains/<domain>.md` files, your initial channels via `carrier_channel_new`, local `~/.carrierwave/config.json` routing, and runs `carrier_align` + `carrier_check` to verify.
+
+---
+
 ## Configuration (`~/.carrierwave/config.json` & Env Vars)
 
 All personal routing, vault paths, and household partition lists stay local in `~/.carrierwave/config.json` (never committed to the repo):

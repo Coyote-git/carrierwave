@@ -39,3 +39,13 @@ Vault markdown (`~/Documents/CarrierWave`) is the human-readable state; Layer 0 
    - Completed chapters / expired plans → `carrier_close`.
 6. **Never hand-edit `DIRECTORY.md` or `projection.md`** — every write verb runs `carrier_align` automatically.
 7. **Subagents are read-only on CarrierWave:** subagents may read (`carrier_directory`, `carrier_open`, `carrier_search`) freely, but must never call `carrier_log`/`capture`/`lock`/`close`/`reject` — return findings to the parent session.
+
+## First-Run Onboarding (Setting Up a New Vault)
+
+When the user asks to set up a new CarrierWave vault (or `carrier_directory` returns 0 channels), walk them through a short 5-step interview rather than guessing their structure:
+
+1. **General profile (`general/profile.md`):** ask for 3–5 concise always-on pointers (household/role, machines/harnesses used, top active areas) and write them into `general/profile.md`.
+2. **Domains & channels:** propose clean top-level domains (`health`, `projects`, `career`, `writing`, `inbox`, plus any custom lane they want) and map their active topics to flat 1-level channel slugs (`channels/<id>/`).
+3. **Partitions & relays:** assign a dedicated partition to every person (e.g. `alex`, `sam`) and every distinct project (e.g. `acme-app`) so signals and FTS5 search never bleed across boundaries. Add `relays: ["general/household"]` on channels that share household context.
+4. **Scaffold via tools:** create each channel with `carrier_channel_new` (pass `--domain`, `--partition`, `--summary`, and `--cwd` for coding projects), create optional `domains/<domain>.md` lens files for domains with standing reasoning rules, and create an `inbox` channel for untriaged captures.
+5. **Local routing & verification:** offer to populate untracked `~/.carrierwave/config.json` (`personPartitions`, `partitionRoutes`, `personalVaultPath`) so automated Archive ingestion routes transcripts into the right partitions, then run `carrier_align` and `carrier_check` to confirm `0` errors.
