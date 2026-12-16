@@ -97,13 +97,13 @@
   <text x="662" y="250" fill="#e2e8f0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5">]</text>
 
   <!-- Right Pane Call 2: Partition-Isolated Search -->
-  <text x="650" y="294" fill="#4ade80" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700">$ carrier search "ferritin" --partition alex \</text>
+  <text x="650" y="294" fill="#4ade80" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700">$ carrier search "vitamin" --partition alex \</text>
   <text x="662" y="311" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">--after 2026-06-01 --before 2026-11-30</text>
 
   <rect x="650" y="324" width="462" height="94" rx="6" fill="#090f1d" stroke="#1e293b"/>
   <text x="662" y="344" fill="#34d399" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">count: 2  (0.6ms · partition=alex · 0 cross-partition leaks)</text>
-  <text x="662" y="366" fill="#cbd5e1" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">[signal]  2026-06-15  Mid-2026 lab panel: [Ferritin] 42 ng/mL</text>
-  <text x="662" y="385" fill="#cbd5e1" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">[archive] 2026-11-12  archive://hub/chat#L42 [Ferritin] retest</text>
+  <text x="662" y="366" fill="#cbd5e1" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">[signal]  2026-06-15  Mid-2026 checkup: [Vitamin] D 52 ng/mL</text>
+  <text x="662" y="385" fill="#cbd5e1" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">[archive] 2026-11-12  archive://hub/chat#L42 [Vitamin] retest</text>
   <text x="662" y="405" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">sam-health &amp; acme-app strictly isolated by partition + MCP scope</text>
 
   <!-- Right Pane Call 3: carrier check -->

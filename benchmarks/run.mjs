@@ -122,8 +122,8 @@ try {
     { ts: "2026-12-08T10:00:00Z", partition: "sam", text: "Stopped magnesium oxide pills completely; switched to electrolyte mix." },
 
     // Category C: Shared household/project keywords across distinct partitions
-    { ts: "2026-11-02T10:00:00Z", partition: "alex", text: "Alex iron panel: ferritin 48 ng/mL with marathon build." },
-    { ts: "2026-11-02T11:00:00Z", partition: "sam", text: "Sam iron panel: ferritin 28 ng/mL paired with citrus absorption protocol." },
+    { ts: "2026-11-02T10:00:00Z", partition: "alex", text: "Alex vitamin check: Vitamin D 52 ng/mL during marathon build." },
+    { ts: "2026-11-02T11:00:00Z", partition: "sam", text: "Sam vitamin check: Vitamin D 31 ng/mL — adding morning sunlight walk." },
     { ts: "2026-11-05T10:00:00Z", partition: "alex", text: "Alex protein target is 190g daily for strength retention." },
     { ts: "2026-11-05T11:00:00Z", partition: "sam", text: "Sam protein floor is 110g daily during half-marathon training." },
     { ts: "2026-11-08T10:00:00Z", partition: "alex", text: "Alex sleep target: 7.5h minimum before heavy lower sessions." },
@@ -135,10 +135,10 @@ try {
 
     // Category D: Historical event logged months later + raw telemetry text mentions
     { ts: "2026-12-07T14:00:00Z", partition: "sam", text: "Logged retrospective race report from 2025-06-23 mountain trail marathon: mild ankle sprain at mile 19." },
-    { ts: "2026-10-05T08:00:00Z", partition: "alex", text: "Bench session 1: 185 lb x 8 reps (volume 1480 lb)." },
-    { ts: "2026-10-19T08:00:00Z", partition: "alex", text: "Bench session 2: 195 lb x 8 reps (volume 1560 lb)." },
-    { ts: "2026-11-02T08:00:00Z", partition: "alex", text: "Bench session 3: 205 lb x 8 reps (volume 1640 lb)." },
-    { ts: "2026-11-16T08:00:00Z", partition: "alex", text: "Bench session 4: 215 lb x 8 reps (volume 1720 lb)." },
+    { ts: "2026-10-05T08:00:00Z", partition: "alex", text: "Squat session 1: 185 lb x 8 reps (volume 1480 lb)." },
+    { ts: "2026-10-19T08:00:00Z", partition: "alex", text: "Squat session 2: 195 lb x 8 reps (volume 1560 lb)." },
+    { ts: "2026-11-02T08:00:00Z", partition: "alex", text: "Squat session 3: 205 lb x 8 reps (volume 1640 lb)." },
+    { ts: "2026-11-16T08:00:00Z", partition: "alex", text: "Squat session 4: 215 lb x 8 reps (volume 1720 lb)." },
 
     // Category E: Known-target verbatim fact lookups (where raw FTS5 excels — honest baseline!)
     { ts: "2026-07-14T09:12:00Z", partition: "alex", text: "Favorite coffee roaster in Seattle was Bluebird Roasters on Pine Street." },
@@ -236,15 +236,15 @@ try {
   });
 
   // Populate CarrierWave Cold Layer 1 Logs (projectRows: 0)
-  const benchRows = [
-    ["2026-10-05", "Incline Bench", "185 lb", "8", "1480 lb"],
-    ["2026-10-19", "Incline Bench", "195 lb", "8", "1560 lb"],
-    ["2026-11-02", "Incline Bench", "205 lb", "8", "1640 lb"],
-    ["2026-11-16", "Incline Bench", "215 lb", "8", "1720 lb"],
+  const squatRows = [
+    ["2026-10-05", "Back Squat", "185 lb", "8", "1480 lb"],
+    ["2026-10-19", "Back Squat", "195 lb", "8", "1560 lb"],
+    ["2026-11-02", "Back Squat", "205 lb", "8", "1640 lb"],
+    ["2026-11-16", "Back Squat", "215 lb", "8", "1720 lb"],
   ];
-  for (let i = 0; i < benchRows.length; i++) {
-    const [date, exercise, weight_lb, reps, volume_lb] = benchRows[i];
-    await appendLogRow("alex-health", "bench-sets", { date, exercise, weight_lb, reps, volume_lb }, i === 0 ? { projectRows: 0 } : {});
+  for (let i = 0; i < squatRows.length; i++) {
+    const [date, exercise, weight_lb, reps, volume_lb] = squatRows[i];
+    await appendLogRow("alex-health", "squat-sets", { date, exercise, weight_lb, reps, volume_lb }, i === 0 ? { projectRows: 0 } : {});
   }
   const recoveryRows = [
     ["2026-10-10", "52 ms", "6.2"],
@@ -319,7 +319,7 @@ try {
 
   // --- Category C: Hard Partition Isolation (5 cases) ---
   const isolationCases = [
-    ["Iron query stays in alex", "alex", "iron", "citrus"],
+    ["Vitamin query stays in alex", "alex", "vitamin", "sunlight"],
     ["Protein query stays in alex", "alex", "protein", "110g"],
     ["Sleep query stays in alex", "alex", "sleep", "red-eye"],
     ["Release query stays in acme-app", "acme-app", "release", "foam roll"],
@@ -341,16 +341,16 @@ try {
   }
 
   // --- Category D: Cold Telemetry Math & Bi-Temporal Ranges (5 cases) ---
-  await runCase("D. Cold SQL & Bi-Temporal", "Monthly MAX bench weight (Nov = 215)", async () => {
+  await runCase("D. Cold SQL & Bi-Temporal", "Monthly MAX squat weight (Nov = 215)", async () => {
     const t0 = performance.now();
-    queryBaselineFts(baselineDb, "bench maximum weight november", 5);
+    queryBaselineFts(baselineDb, "squat maximum weight november", 5);
     const baseMs = performance.now() - t0;
     const basePass = false; // FTS5 text search cannot compute MAX() over unit-bearing rows
 
     const t1 = performance.now();
     const res = await queryLogIndex({
       channel: "alex-health",
-      log: "bench-sets",
+      log: "squat-sets",
       after: "2026-11-01",
       before: "2026-11-30",
       agg: [{ op: "max", column: "weight_lb", as: "max_lb" }],
@@ -359,15 +359,15 @@ try {
     return { basePass, cwPass: res.rows[0]?.max_lb === 215, baseMs, cwMs };
   });
 
-  await runCase("D. Cold SQL & Bi-Temporal", "Total Oct bench volume SUM (3040 lb)", async () => {
+  await runCase("D. Cold SQL & Bi-Temporal", "Total Oct squat volume SUM (3040 lb)", async () => {
     const t0 = performance.now();
-    queryBaselineFts(baselineDb, "bench volume october", 5);
+    queryBaselineFts(baselineDb, "squat volume october", 5);
     const baseMs = performance.now() - t0;
 
     const t1 = performance.now();
     const res = await queryLogIndex({
       channel: "alex-health",
-      log: "bench-sets",
+      log: "squat-sets",
       after: "2026-10-01",
       before: "2026-10-31",
       agg: [{ op: "sum", column: "volume_lb", as: "sum_vol" }],

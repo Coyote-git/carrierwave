@@ -440,25 +440,25 @@ test("Jaccard near-duplicate check, bi-temporal effectiveDate, projection budget
       mode: "lock",
       signals: [
         {
-          key: "alex/alex/shoulder-pattern-a",
+          key: "alex/alex/pacing-note-a",
           kind: "fact",
-          body: "Proximal shoulder weakness causes upper trap compensation during lateral raises and rows; set scapular retraction first and use strict machines.",
-          sourceRef: "chat://shoulder-a",
+          body: "Zone-2 aerobic base runs must stay under 142 bpm with conversational breathing; save track repeats for Tuesdays.",
+          sourceRef: "chat://pacing-a",
         },
         {
-          key: "alex/alex/shoulder-pattern-b",
+          key: "alex/alex/pacing-note-b",
           kind: "fact",
-          body: "Proximal shoulder weakness causes trap compensation during lateral raises and rows; set scapular retraction first and prefer strict machines.",
-          sourceRef: "chat://shoulder-b",
+          body: "Zone-2 aerobic base runs should stay under 142 bpm with conversational breathing; reserve track repeats for Tuesdays.",
+          sourceRef: "chat://pacing-b",
         },
         {
           // 2. Bi-temporal signal: logged today, occurred 2025-06-15
-          key: "alex/alex/prior-blood-panel",
+          key: "alex/alex/prior-checkup",
           kind: "fact",
           pin: true,
           effectiveDate: "2025-06-15",
-          body: "Baseline mid-2025 panel showed normal thyroid and low storage ferritin requiring follow-up.",
-          sourceRef: "chat://prior-panel",
+          body: "Baseline mid-2025 annual physical showed optimal resting heart rate and normal vitamin levels.",
+          sourceRef: "chat://prior-checkup",
         },
       ],
     });
@@ -503,7 +503,7 @@ test("Jaccard near-duplicate check, bi-temporal effectiveDate, projection budget
     assert.ok(codes.has("STALE_UNREVIEWED_SIGNAL"), "expected STALE_UNREVIEWED_SIGNAL");
 
     // Verify bi-temporal effectiveDate is indexed in SQLite docs.timestamp
-    const june2025Hits = await searchIndex("ferritin", {
+    const june2025Hits = await searchIndex("vitamin", {
       partition: "alex",
       layer: "signal",
       after: "2025-06-01",

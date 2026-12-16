@@ -162,18 +162,18 @@ try {
         sourceRef: "chat://2026-06-01-intake",
       },
       {
-        key: "alex/alex/training-biomechanics",
+        key: "alex/alex/endurance-pacing",
         kind: "fact",
-        summary: "Proximal-first shoulder cueing: scapular retraction before limb drive; prefer strict machines when fatigued.",
-        body: "Detailed biomechanical note: lifelong upper-trap dominance causes shoulder impingement on overhead and lateral movements whenever stabilizers fatigue. Always initiate rows and raises from scapular position, use chest-supported or strict machine variations for hypertrophy blocks, and stop 1-2 reps before form shifts distally to traps or forearms.",
-        sourceRef: "chat://2026-07-18-shoulder-audit",
+        summary: "Zone-2 aerobic base pacing: keep long runs under 142 bpm; save track intervals for Tuesdays.",
+        body: "Detailed pacing note: running easy miles too fast creeps into Zone 3 gray-zone fatigue and stalls half-marathon progression. Keep Wednesday and Sunday aerobic base runs strictly under 142 bpm (conversational nasal breathing), reserve Tuesday for 800m track repeats, and take a full rest day whenever morning HRV drops below 45 ms.",
+        sourceRef: "chat://2026-07-18-running-plan",
       },
       {
-        key: "alex/alex/summer-lab-panel",
+        key: "alex/alex/summer-checkup",
         kind: "fact",
         effectiveDate: "2026-06-15",
-        body: "Mid-2026 lab panel: Ferritin 42 ng/mL, Vitamin D 52 ng/mL (optimal), fasting glucose 84 mg/dL.",
-        sourceRef: "chat://2026-06-18-labs",
+        body: "Mid-2026 annual physical: Vitamin D 52 ng/mL (optimal), fasting glucose 84 mg/dL, resting HR 52 bpm.",
+        sourceRef: "chat://2026-06-18-checkup",
       },
     ],
   });
@@ -193,22 +193,22 @@ try {
     mode: "lock",
     signals: [
       {
-        key: "sam/sam/iron-baseline",
+        key: "sam/sam/vitd-baseline",
         kind: "fact",
-        body: "Sam ferritin 19 ng/mL — paired with vitamin C citrus protocol away from dairy.",
-        sourceRef: "chat://2026-11-10-sam-labs",
+        body: "Sam Vitamin D 31 ng/mL — adding morning sunlight walk and 2,000 IU daily through winter.",
+        sourceRef: "chat://2026-11-10-sam-checkup",
       },
     ],
   });
 
   // Cold pointer-only lifting log with explicit workout and exercise columns
   const sets = [
-    ["2026-09-12", "Upper A (Push)", "Incline Bench Press", "165 lb", "8", "1320"],
-    ["2026-10-18", "Upper A (Push)", "Incline Bench Press", "185 lb", "8", "1480"],
-    ["2026-11-22", "Upper A (Push)", "Incline Bench Press", "205 lb", "8", "1640"],
-    ["2026-10-20", "Upper B (Pull)", "Chest-Supported Row", "140 lb", "10", "1400"],
-    ["2026-11-24", "Upper B (Pull)", "Chest-Supported Row", "160 lb", "10", "1600"],
-    ["2026-11-26", "Upper A (Push)", "Machine Lateral Raise", "95 lb", "12", "1140"],
+    ["2026-09-12", "Strength A", "Barbell Back Squat", "185 lb", "5", "925"],
+    ["2026-10-18", "Strength A", "Barbell Back Squat", "205 lb", "5", "1025"],
+    ["2026-11-22", "Strength A", "Barbell Back Squat", "225 lb", "5", "1125"],
+    ["2026-10-20", "Strength B", "Weighted Pull-Up", "35 lb", "8", "280"],
+    ["2026-11-24", "Strength B", "Weighted Pull-Up", "45 lb", "8", "360"],
+    ["2026-11-26", "Strength A", "Overhead Press", "115 lb", "6", "690"],
   ];
   for (let i = 0; i < sets.length; i++) {
     const [date, workout, exercise, weight_lb, reps, volume_lb] = sets[i];
@@ -235,7 +235,7 @@ try {
         host: "demo",
         partition: "alex",
         role: "user",
-        text: "Ferritin retest is on the list for December after adjusting training load.",
+        text: "Vitamin D retest is on the list for December after winter travel.",
       }),
       JSON.stringify({
         ts: "2026-11-12T11:00:00Z",
@@ -244,7 +244,7 @@ try {
         host: "demo",
         partition: "sam",
         role: "user",
-        text: "Sam ferritin citrus check-in — feeling much better this week.",
+        text: "Sam Vitamin D sunlight walk check-in — feeling much better this week.",
       }),
     ].join("\n") + "\n",
     "utf8",
@@ -322,7 +322,7 @@ try {
   // 5. Partition-isolated bi-temporal date-range search
   console.log(hr("5. PARTITION-ISOLATED DATE-RANGE SEARCH — alex vs sam"));
   const tS = performance.now();
-  const hits = await searchIndex("ferritin", {
+  const hits = await searchIndex("vitamin", {
     partition: "alex",
     after: "2026-06-01",
     before: "2026-11-30",
