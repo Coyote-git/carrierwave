@@ -2,6 +2,7 @@
 /**
  * CarrierWave 3-second sandbox demo (`npm run demo`).
  * Runs completely inside an isolated temp directory — never touches ~/Documents/CarrierWave.
+ * Showcases both software engineering (`acme-app`) and personal/household (`alex-health` / `sam-health`) workflows.
  */
 import fs from "node:fs/promises";
 import fsSync from "node:fs";
@@ -37,25 +38,26 @@ try {
   await initVaultScaffold();
 
   await createChannel({
+    id: "acme-app",
+    title: "Acme App",
+    domain: "projects",
+    partition: "acme-app",
+    cwd: "~/projects/acme-app",
+    summary: "Local-first desktop app: architecture decisions, perf telemetry, and release gates",
+  });
+  await createChannel({
     id: "alex-health",
     title: "Alex Health",
     domain: "health",
     partition: "alex",
-    summary: "Alex training, labs, standing constraints, and telemetry",
+    summary: "Alex training, labs, standing constraints, and lifting telemetry",
   });
   await createChannel({
     id: "sam-health",
     title: "Sam Health",
     domain: "health",
     partition: "sam",
-    summary: "Sam recovery, cycle metrics, and labs (strictly isolated partition)",
-  });
-  await createChannel({
-    id: "acme-app",
-    title: "Acme App",
-    domain: "projects",
-    partition: "acme-app",
-    summary: "Local-first desktop app architecture and release milestones",
+    summary: "Sam recovery, labs, and milestones (strictly isolated partition)",
   });
   await createChannel({
     id: "agent-self",
@@ -65,7 +67,89 @@ try {
     summary: "Working stances, open tensions, and sycophancy calibration (agent-locked)",
   });
 
-  // Seed locked + pinned + long click-to-expand + bi-temporal + near-dup + provisional signals
+  // --- 1. Software Project Channel (acme-app): constraints, supersession, click-to-expand, cold perf telemetry ---
+  await commitSitting("acme-app", {
+    mode: "lock",
+    title: "Initial architecture decisions",
+    signals: [
+      {
+        key: "acme-app/arch/storage-engine",
+        kind: "decision",
+        effectiveDate: "2026-08-10",
+        body: "Use Postgres for acme-app prototype storage.",
+        sourceRef: "chat://2026-08-10-kickoff",
+      },
+      {
+        key: "acme-app/ops/release-constraints",
+        kind: "constraint",
+        pin: true,
+        body: "Zero runtime npm dependencies; macOS universal binary must sign cleanly offline; schema freeze active during Q4 audit.",
+        sourceRef: "chat://2026-10-01-release-rules",
+      },
+      {
+        key: "acme-app/arch/sync-protocol",
+        kind: "fact",
+        summary: "Atomic per-file Markdown sync with local rebuildable SQLite index avoids binary DB merge corruption.",
+        body: "Sync architecture rationale: syncing a live binary SQLite file over iCloud, Dropbox, or Obsidian Sync corrupts WAL frames whenever two machines write offline. Instead, every entity writes as an atomic Markdown file with deterministic frontmatter, and each host rebuilds its local SQLite FTS5 index in <50ms on align.",
+        sourceRef: "chat://2026-10-14-sync-design",
+      },
+      {
+        key: "acme-app/arch/sync-dup-note",
+        kind: "fact",
+        body: "Syncing a live binary SQLite file over iCloud or Dropbox corrupts WAL frames when two machines write offline; atomic Markdown files with a local rebuildable SQLite FTS5 index avoid merge corruption.",
+        sourceRef: "chat://2026-10-20-sync-notes",
+      },
+    ],
+  });
+  // Supersede Postgres -> SQLite cleanly
+  await commitSitting("acme-app", {
+    mode: "lock",
+    title: "Switch storage to local SQLite",
+    signals: [
+      {
+        key: "acme-app/arch/storage-engine",
+        kind: "decision",
+        effectiveDate: "2026-11-05",
+        body: "Switched from Postgres to Node 22 built-in node:sqlite for zero-config offline installs.",
+        sourceRef: "chat://2026-11-05-sqlite-pivot",
+      },
+    ],
+  });
+  await commitSitting("acme-app", {
+    mode: "capture",
+    signals: [
+      {
+        key: "acme-app/perf/worker-thread-eval",
+        kind: "hypothesis",
+        reviewBy: "2026-12-30",
+        body: "Evaluate moving full-archive reindex to a background worker thread once corpus exceeds 50k turns.",
+        sourceRef: "chat://2026-12-12-perf",
+      },
+    ],
+  });
+
+  // Cold pointer-only engineering benchmark log (projectRows: 0)
+  const perfRuns = [
+    ["2026-10-02", "v0.8", "search-fts5", "14.2 ms", "29.0 ms", "118 mb"],
+    ["2026-10-18", "v0.9", "search-fts5", "6.8 ms", "15.4 ms", "94 mb"],
+    ["2026-11-12", "v1.0", "search-fts5", "1.1 ms", "3.2 ms", "62 mb"],
+    ["2026-10-02", "v0.8", "full-reindex", "820 ms", "990 ms", "164 mb"],
+    ["2026-10-18", "v0.9", "full-reindex", "310 ms", "410 ms", "122 mb"],
+    ["2026-11-12", "v1.0", "full-reindex", "48 ms", "71 ms", "74 mb"],
+  ];
+  for (let i = 0; i < perfRuns.length; i++) {
+    const [date, release, suite, p50_ms, p95_ms, mem_mb] = perfRuns[i];
+    await appendLogRow(
+      "acme-app",
+      "perf-runs",
+      { date, release, suite, p50_ms, p95_ms, mem_mb },
+      i === 0
+        ? { description: "Release latency & memory telemetry (cold SQL-queryable table)", projectRows: 0 }
+        : {},
+    );
+  }
+
+  // --- 2. Personal / Household Channels (alex-health vs sam-health): isolation + lifting telemetry ---
   await commitSitting("alex-health", {
     mode: "lock",
     title: "Baseline health state",
@@ -78,19 +162,6 @@ try {
         sourceRef: "chat://2026-06-01-intake",
       },
       {
-        key: "alex/alex/training-biomechanics",
-        kind: "fact",
-        summary: "Proximal-first shoulder cueing: scapular retraction before limb drive; prefer strict machines when fatigued.",
-        body: "Detailed biomechanical note: lifelong upper-trap dominance causes shoulder impingement on overhead and lateral movements whenever stabilizers fatigue. Always initiate rows and raises from scapular position, use chest-supported or strict machine variations for hypertrophy blocks, and stop 1-2 reps before form shifts distally to traps or forearms.",
-        sourceRef: "chat://2026-07-18-shoulder-audit",
-      },
-      {
-        key: "alex/alex/shoulder-pattern-dup",
-        kind: "fact",
-        body: "Lifelong upper-trap dominance causes shoulder impingement on overhead and lateral movements whenever stabilizers fatigue; initiate rows and raises from scapular position and prefer strict machine variations.",
-        sourceRef: "chat://2026-08-02-gym-note",
-      },
-      {
         key: "alex/alex/summer-lab-panel",
         kind: "fact",
         effectiveDate: "2026-06-15",
@@ -99,20 +170,6 @@ try {
       },
     ],
   });
-
-  await commitSitting("alex-health", {
-    mode: "capture",
-    signals: [
-      {
-        key: "alex/alex/electrolyte-trial",
-        kind: "hypothesis",
-        reviewBy: "2026-12-30",
-        body: "Testing 1g extra sodium pre-workout to reduce late-session fatigue.",
-        sourceRef: "chat://2026-12-10-gym",
-      },
-    ],
-  });
-
   await commitSitting("sam-health", {
     mode: "lock",
     signals: [
@@ -125,23 +182,23 @@ try {
     ],
   });
 
-  // Cold pointer-only high-volume log (projectRows: 0)
+  // Cold pointer-only lifting log with explicit workout, body_part, and exercise columns
   const sets = [
-    ["2026-09-05", "Upper A", "Incline Press", "155 lb", "8", "1240"],
-    ["2026-09-19", "Upper A", "Incline Press", "165 lb", "8", "1320"],
-    ["2026-10-04", "Upper A", "Incline Press", "175 lb", "8", "1400"],
-    ["2026-10-18", "Upper A", "Incline Press", "185 lb", "8", "1480"],
-    ["2026-11-08", "Upper A", "Incline Press", "195 lb", "8", "1560"],
-    ["2026-11-22", "Upper A", "Incline Press", "205 lb", "8", "1640"],
+    ["2026-09-12", "Upper A (Push)", "Chest", "Incline Bench Press", "165 lb", "8", "1320"],
+    ["2026-10-18", "Upper A (Push)", "Chest", "Incline Bench Press", "185 lb", "8", "1480"],
+    ["2026-11-22", "Upper A (Push)", "Chest", "Incline Bench Press", "205 lb", "8", "1640"],
+    ["2026-10-20", "Upper B (Pull)", "Back", "Chest-Supported Row", "140 lb", "10", "1400"],
+    ["2026-11-24", "Upper B (Pull)", "Back", "Chest-Supported Row", "160 lb", "10", "1600"],
+    ["2026-11-26", "Upper A (Push)", "Shoulders", "Machine Lateral Raise", "95 lb", "12", "1140"],
   ];
   for (let i = 0; i < sets.length; i++) {
-    const [date, workout, exercise, weight_lb, reps, volume_lb] = sets[i];
+    const [date, workout, body_part, exercise, weight_lb, reps, volume_lb] = sets[i];
     await appendLogRow(
       "alex-health",
       "workout-sets",
-      { date, workout, exercise, weight_lb, reps, volume_lb },
+      { date, workout, body_part, exercise, weight_lb, reps, volume_lb },
       i === 0
-        ? { description: "Per-set lifting telemetry (cold SQL-queryable table)", projectRows: 0 }
+        ? { description: "Per-set lifting telemetry by workout, body part, and exercise (cold table)", projectRows: 0 }
         : {},
     );
   }
@@ -180,47 +237,66 @@ try {
   console.log(`CarrierWave Sandbox Demo (built & aligned in ${setupMs}ms inside ${root})`);
 
   // 1. Tier 0 DIRECTORY.md
-  console.log(hr("1. TIER 0 — DIRECTORY.md (always-on channel router)"));
+  console.log(hr("1. TIER 0 — DIRECTORY.md (projects + personal + agent-self)"));
   const dirText = await fs.readFile(path.join(root, "vault", "DIRECTORY.md"), "utf8");
-  console.log(dirText.split("## Active Channels")[1].trim().slice(0, 950));
+  console.log(dirText.split("## Active Channels")[1].trim().slice(0, 1050));
 
-  // 2. Tier +1 projection.md (budget meter + click-to-expand + cold log pointer)
-  console.log(hr("2. TIER +1 — open alex-health (projection.md)"));
+  // 2. Tier +1 Software Project projection.md
+  console.log(hr("2. TIER +1 — open acme-app (software project projection.md)"));
   const projText = await fs.readFile(
-    path.join(root, "vault", "channels", "alex-health", "projection.md"),
+    path.join(root, "vault", "channels", "acme-app", "projection.md"),
     "utf8",
   );
   const bodyOnly = projText.split("---\n").slice(2).join("---\n").trim();
-  const compactView = bodyOnly.replace(/## Operating Context[\s\S]*?(?=## Locked Signals)/, "## Operating Context\n_(active rules & goals omitted for demo brevity)_\n\n---\n\n");
+  const compactView = bodyOnly.replace(
+    /## Operating Context[\s\S]*?(?=## Locked Signals)/,
+    "## Operating Context\n_(active rules & goals omitted for demo brevity)_\n\n---\n\n",
+  );
   console.log(compactView);
 
   // 3. Deterministic check (0 LLM tokens)
   console.log(hr("3. DETERMINISTIC CHECK — carrier check (0 LLM tokens)"));
   const tCheck = performance.now();
   const report = await checkVault();
-  console.log(`Checked vault in ${(performance.now() - tCheck).toFixed(1)}ms -> ok=${report.ok}, errors=${report.errorCount}, warns=${report.warnCount}, infos=${report.infoCount}`);
+  console.log(
+    `Checked vault in ${(performance.now() - tCheck).toFixed(1)}ms -> ok=${report.ok}, errors=${report.errorCount}, warns=${report.warnCount}, infos=${report.infoCount}`,
+  );
   for (const d of report.diagnostics) {
     console.log(`  [${d.severity.toUpperCase()}] ${d.code} (${d.channel}): ${d.message}`);
   }
 
-  // 4. Cold Log SQL Aggregation
-  console.log(hr("4. COLD LOG SQL QUERY — carrier query-log alex-health workout-sets"));
-  const tQ = performance.now();
-  const agg = await queryLogIndex({
+  // 4. Cold Log SQL Queries (Project Perf Telemetry + Personal Lifting by Body Part)
+  console.log(hr("4. COLD LOG SQL QUERIES — Engineering Perf + Lifting by Body Part"));
+  const tQ1 = performance.now();
+  const perfAgg = await queryLogIndex({
+    channel: "acme-app",
+    log: "perf-runs",
+    groupBy: "suite",
+    agg: [
+      { op: "count", as: "runs" },
+      { op: "min", column: "p50_ms", as: "best_p50_ms" },
+      { op: "max", column: "p50_ms", as: "worst_p50_ms" },
+      { op: "avg", column: "mem_mb", as: "avg_mem_mb" },
+    ],
+  });
+  console.log(`acme-app perf-runs by suite (${(performance.now() - tQ1).toFixed(2)}ms):`);
+  console.log(JSON.stringify(perfAgg.rows, null, 2));
+
+  const tQ2 = performance.now();
+  const liftAgg = await queryLogIndex({
     channel: "alex-health",
     log: "workout-sets",
-    where: [{ column: "exercise", op: "contains", value: "Incline" }],
-    groupBy: "month",
+    groupBy: "body_part",
     agg: [
       { op: "count", as: "sets" },
-      { op: "max", column: "weight_lb", as: "max_lb" },
+      { op: "max", column: "weight_lb", as: "top_lb" },
       { op: "sum", column: "volume_lb", as: "total_vol_lb" },
     ],
   });
-  console.log(`Queried cold log_rows in ${(performance.now() - tQ).toFixed(2)}ms:`);
-  console.log(JSON.stringify(agg.rows, null, 2));
+  console.log(`\nalex-health workout-sets by body_part (${(performance.now() - tQ2).toFixed(2)}ms):`);
+  console.log(JSON.stringify(liftAgg.rows, null, 2));
 
-  // 5. Partition-isolated date-range search
+  // 5. Partition-isolated bi-temporal date-range search
   console.log(hr("5. PARTITION-ISOLATED DATE-RANGE SEARCH — alex vs sam"));
   const tS = performance.now();
   const hits = await searchIndex("ferritin", {
@@ -228,7 +304,9 @@ try {
     after: "2026-06-01",
     before: "2026-11-30",
   });
-  console.log(`Found ${hits.length} hit(s) in partition=alex (${(performance.now() - tS).toFixed(2)}ms, 0 hits from partition=sam):`);
+  console.log(
+    `Found ${hits.length} hit(s) in partition=alex (${(performance.now() - tS).toFixed(2)}ms, 0 hits from partition=sam):`,
+  );
   for (const h of hits) {
     console.log(`  [${h.layer}] ${h.timestamp} | ${h.sourceRef} | ${h.snippet.slice(0, 90)}`);
   }
