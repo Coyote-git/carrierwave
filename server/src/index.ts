@@ -197,7 +197,7 @@ export async function rebuildIndex(): Promise<{
           `[${s.status}/${s.kind}] ${s.key}`,
           s.body,
           s.sourceRef || `carrier://channels/${ch.id}/signals/${s.id}.md`,
-          s.updatedAt,
+          s.effectiveDate || s.updatedAt,
         );
       }
 

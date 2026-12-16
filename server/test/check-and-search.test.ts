@@ -415,3 +415,99 @@ test("date-range search, derived log_rows SQL queries, cold pointer-only logs, a
     }
   });
 });
+
+test("Jaccard near-duplicate check, bi-temporal effectiveDate, projection budget meter, and 90-day staleness", async () => {
+  await withTempEnv(async (root) => {
+    await initVaultScaffold();
+    await createChannel({
+      id: "alex-health",
+      title: "Alex Health",
+      domain: "health",
+      partition: "alex",
+    });
+
+    // 1. Two near-duplicate signals under different keys (high Jaccard token overlap)
+    await commitSitting("alex-health", {
+      mode: "lock",
+      signals: [
+        {
+          key: "alex/alex/shoulder-pattern-a",
+          kind: "fact",
+          body: "Proximal shoulder weakness causes upper trap compensation during lateral raises and rows; set scapular retraction first and use strict machines.",
+          sourceRef: "chat://shoulder-a",
+        },
+        {
+          key: "alex/alex/shoulder-pattern-b",
+          kind: "fact",
+          body: "Proximal shoulder weakness causes trap compensation during lateral raises and rows; set scapular retraction first and prefer strict machines.",
+          sourceRef: "chat://shoulder-b",
+        },
+        {
+          // 2. Bi-temporal signal: logged today, occurred 2025-06-15
+          key: "alex/alex/prior-blood-panel",
+          kind: "fact",
+          pin: true,
+          effectiveDate: "2025-06-15",
+          body: "Baseline mid-2025 panel showed normal thyroid and low storage ferritin requiring follow-up.",
+          sourceRef: "chat://prior-panel",
+        },
+      ],
+    });
+
+    // 3. Stale unreviewed decision (>90 days old, no reviewBy)
+    await saveSignal({
+      id: "sig-old-decision",
+      channel: "alex-health",
+      domain: "health",
+      partition: "alex",
+      kind: "decision",
+      status: "locked",
+      key: "alex/alex/old-sleep-trial",
+      body: "Try evening tart cherry juice trial for sleep latency.",
+      sourceRef: "chat://sleep-trial",
+      sourceExcerpt: null,
+      supersedes: null,
+      supersededBy: null,
+      checkpointId: null,
+      effectiveDate: "2025-01-10",
+      reviewBy: null,
+      tags: [],
+      createdAt: "2025-01-10T00:00:00Z",
+      updatedAt: "2025-01-10T00:00:00Z",
+      createdBy: "user",
+    });
+    // Restore old updatedAt (saveSignal stamps now) to simulate >90d untouched signal
+    const oldSigPath = path.join(root, "vault", "channels", "alex-health", "signals", "sig-old-decision.md");
+    const oldRaw = await fs.readFile(oldSigPath, "utf8");
+    await fs.writeFile(
+      oldSigPath,
+      oldRaw.replace(/updatedAt: .+/, 'updatedAt: "2025-01-10T00:00:00.000Z"'),
+      "utf8",
+    );
+
+    await alignAll();
+
+    // Verify check detects NEAR_DUPLICATE_SIGNAL and STALE_UNREVIEWED_SIGNAL
+    const report = await checkVault({ channel: "alex-health" });
+    const codes = new Set(report.diagnostics.map((d) => d.code));
+    assert.ok(codes.has("NEAR_DUPLICATE_SIGNAL"), "expected NEAR_DUPLICATE_SIGNAL");
+    assert.ok(codes.has("STALE_UNREVIEWED_SIGNAL"), "expected STALE_UNREVIEWED_SIGNAL");
+
+    // Verify bi-temporal effectiveDate is indexed in SQLite docs.timestamp
+    const june2025Hits = await searchIndex("ferritin", {
+      partition: "alex",
+      layer: "signal",
+      after: "2025-06-01",
+      before: "2025-06-30",
+    });
+    assert.equal(june2025Hits.length, 1);
+    assert.equal(june2025Hits[0]!.timestamp, "2025-06-15");
+
+    // Verify projection.md contains Letta-style live budget meter + pinned char count + effectiveDate tag
+    const projPath = path.join(root, "vault", "channels", "alex-health", "projection.md");
+    const proj = await fs.readFile(projPath, "utf8");
+    assert.match(proj, /\*\*Budget:\*\* [\d,]+ \/ 24,000 chars \(\d+%\)/);
+    assert.match(proj, /\*\*Pinned:\*\* 1 \(\d+ chars\)/);
+    assert.ok(proj.includes("_[2025-06-15]_"));
+  });
+});

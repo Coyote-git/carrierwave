@@ -20,7 +20,7 @@ import {
 } from "./vault.js";
 import { listSignals } from "./signals.js";
 import { listLogs } from "./logs.js";
-import { checkChannel } from "./check.js";
+import { checkChannel, PROJECTION_WARN_CHARS } from "./check.js";
 import { rebuildIndex } from "./index.js";
 import type { Checkpoint, RuleAtom, Signal, SignalKind } from "./types.js";
 
@@ -52,15 +52,19 @@ function formatSignalLine(s: Signal): string {
   const badge = s.status === "provisional" ? "**[PROVISIONAL]** " : "";
   const review = s.reviewBy ? ` _(reviewBy ${s.reviewBy})_` : "";
   const flatBody = s.body.replace(/\r?\n+/g, " ").replace(/\s+/g, " ").trim();
+  const effTag =
+    s.effectiveDate && !flatBody.includes(s.effectiveDate.slice(0, 10))
+      ? ` _[${s.effectiveDate.slice(0, 10)}]_`
+      : "";
 
   if (s.pin || flatBody.length <= SIGNAL_INLINE_MAX_CHARS) {
-    return `- ${badge}\`${s.key}\` — ${flatBody}${review} (\`signals/${s.id}.md\`)`;
+    return `- ${badge}\`${s.key}\` — ${flatBody}${effTag}${review} (\`signals/${s.id}.md\`)`;
   }
 
   const headline = s.summary?.trim()
     ? s.summary.replace(/\r?\n+/g, " ").trim()
     : makeHeadline(flatBody, SIGNAL_HEADLINE_MAX_CHARS);
-  return `- ${badge}\`${s.key}\` — ${headline}${review} → \`signals/${s.id}.md\``;
+  return `- ${badge}\`${s.key}\` — ${headline}${effTag}${review} → \`signals/${s.id}.md\``;
 }
 
 async function loadEraOverrides(channelId: string): Promise<Map<string, string>> {
@@ -278,9 +282,13 @@ export async function compileChannelProjection(
 
   const sections: string[] = [];
 
+  const BUDGET_PLACEHOLDER = "%%BUDGET_METER%%";
+  const pinnedSignals = locked.filter((s) => s.pin);
+  const pinnedChars = pinnedSignals.reduce((acc, s) => acc + s.body.length, 0);
+
   // Header
   sections.push(
-    `# Projection — ${ch.title} (\`${ch.id}\`)\n\n_Auto-compiled by \`carrier align\`. Edit signals/logs/channel.md, never hand-edit this file._\n\n> **Domain:** \`${ch.domain}\` · **Partition:** \`${ch.partition}\` · **Status:** \`${ch.status}\`${ch.cwd ? ` · **cwd:** \`${ch.cwd}\`` : ""}`,
+    `# Projection — ${ch.title} (\`${ch.id}\`)\n\n_Auto-compiled by \`carrier align\`. Edit signals/logs/channel.md, never hand-edit this file._\n\n> **Domain:** \`${ch.domain}\` · **Partition:** \`${ch.partition}\` · **Status:** \`${ch.status}\`${ch.cwd ? ` · **cwd:** \`${ch.cwd}\`` : ""} · ${BUDGET_PLACEHOLDER}`,
   );
 
   // Needs Review banner (provisional signals + expired plans + high-signal warnings)
@@ -424,21 +432,32 @@ export async function compileChannelProjection(
       `\n\n…[projection capped at ${opts.maxChars} chars; query full signals/logs via \`carrier search --partition ${ch.partition}\`]\n`;
   }
 
-  const full = serializeFrontmatter(
-    {
-      type: "carrier-projection",
-      version: "3.0",
-      channel: ch.id,
-      domain: ch.domain,
-      partition: ch.partition,
-      generatedAt: stamp(),
-      lockedSignals: locked.length,
-      provisionalSignals: provisional.length,
-      logs: logs.length,
-      needsReview: provisional.length + reviewDiags.length,
-    },
-    body,
-  );
+  const fmMeta = {
+    type: "carrier-projection",
+    version: "3.0",
+    channel: ch.id,
+    domain: ch.domain,
+    partition: ch.partition,
+    generatedAt: stamp(),
+    lockedSignals: locked.length,
+    provisionalSignals: provisional.length,
+    logs: logs.length,
+    needsReview: provisional.length + reviewDiags.length,
+  };
+
+  // Compute exact projection size including frontmatter and substitute live Letta-style budget meter
+  const renderMeter = (chars: number): string => {
+    const pct = Math.round((chars / PROJECTION_WARN_CHARS) * 100);
+    const pinSuffix =
+      pinnedSignals.length > 0
+        ? ` · **Pinned:** ${pinnedSignals.length} (${pinnedChars.toLocaleString()} chars)`
+        : "";
+    return `**Budget:** ${chars.toLocaleString()} / ${PROJECTION_WARN_CHARS.toLocaleString()} chars (${pct}%)${pinSuffix}`;
+  };
+
+  const draft = serializeFrontmatter(fmMeta, body.replace(BUDGET_PLACEHOLDER, renderMeter(0)));
+  const finalMeter = renderMeter(draft.length + 6);
+  const full = serializeFrontmatter(fmMeta, body.replace(BUDGET_PLACEHOLDER, finalMeter));
 
   const outPath = channelFile(ch.id, "projection.md");
   await fs.writeFile(outPath, full, "utf8");

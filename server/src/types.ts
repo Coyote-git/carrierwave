@@ -39,6 +39,8 @@ export interface Signal {
   supersedes: string | null;
   supersededBy: string | null;
   checkpointId: string | null;
+  /** Optional ISO date YYYY-MM-DD when the underlying event/lab/decision actually occurred (bi-temporal vs createdAt) */
+  effectiveDate?: string | null;
   /** Optional ISO date YYYY-MM-DD when a time-boxed plan/trial should be reviewed */
   reviewBy: string | null;
   tags: string[];
@@ -179,6 +181,8 @@ export interface Diagnostic {
     | "NON_ATOMIC_BODY"
     | "NOISE_SIGNAL"
     | "KEYWORD_CONFLICT"
+    | "NEAR_DUPLICATE_SIGNAL"
+    | "STALE_UNREVIEWED_SIGNAL"
     | "STALE_PROJECTION"
     | "PROJECTION_OVERSIZED"
     | "PROVISIONAL_PENDING";

@@ -14,30 +14,31 @@ Chat is not the system of record. CarrierWave splits memory into four clean laye
 Layer 3 — Projections (Auto-compiled, hot, budgeted — never hand-edited)
   DIRECTORY.md                     Tier 0 always-on map (~500 tokens: profile + flat channel router)
   channels/<id>/projection.md      Single compiled view per channel:
+                                     - Live budget meter (chars / 24,000 + pinned count)
                                      - Needs Review banner (provisional + expired reviewBy)
                                      - Composed rules & channel notes
                                      - Locked Signals (short/pinned verbatim; >240 chars click-to-expand -> signals/<id>.md)
-                                     - Layer 1 Log tails (last 5 rows auto-project as "most current")
+                                     - Layer 1 Log tails (last 5 rows hot, or 1-line pointer when projectRows: 0)
                                      - Zero-loss logarithmic Checkpoint timeline (latest 4 + older era rollups)
 
 Layer 2 — Signals & Checkpoints (Atomic state with provenance)
   channels/<id>/signals/*.md       Atomic fact | decision | hypothesis | constraint
-                                   (status: locked | provisional | superseded | closed | rejected; optional summary & pin)
+                                   (status: locked | provisional | superseded | closed | rejected; optional effectiveDate, summary & pin)
   channels/<id>/checkpoints/*.md   Immutable sitting summaries pointing to Layer 0 Archive (optional _eras.md cache)
 
 Layer 1 — Logs (Append-only time-series tables)
-  channels/<id>/logs/*.md          Structured cross-day metrics (workouts, PRs, weight, vitals, doses, events)
+  channels/<id>/logs/*.md          Structured cross-day metrics (workouts, PRs, weight, vitals, doses, labs, telemetry)
 
 Layer 0 — Archive (Crash-safe immutable raw transcripts, outside Obsidian Sync)
   ~/CarrierWaveRaw/<host>/<source>/  Watermark-ingested JSONL (Hermes profiles, iMessage, Telegram, Claude Code, AGY)
-  ~/.carrierwave/index.db            Derived SQLite FTS5 index (Node 22 built-in node:sqlite; 100% rebuildable)
+  ~/.carrierwave/index.db            Derived SQLite FTS5 + date-range + typed log_rows index (Node 22 node:sqlite; 100% rebuildable)
 ```
 
 ---
 
 ## Core Design Principles
 
-1. **LLM owns judgment; deterministic code owns bookkeeping.** Agents decide *what* changed and write atomic Signals; the deterministic engine validates keys, links `supersedes` ↔ `supersededBy`, catches partition leaks, expired `reviewBy` dates, keyword conflicts, and oversized projections (`PROJECTION_OVERSIZED` >24k chars), compiles `projection.md` + `DIRECTORY.md`, and rebuilds the SQLite FTS5 index.
+1. **LLM owns judgment; deterministic code owns bookkeeping.** Agents decide *what* changed and write atomic Signals (with optional bi-temporal `effectiveDate`); the deterministic engine validates keys, links `supersedes` ↔ `supersededBy`, catches Jaccard near-duplicates (`NEAR_DUPLICATE_SIGNAL`), partition leaks, expired `reviewBy` dates, 90-day stale unreviewed decisions/hypotheses (`STALE_UNREVIEWED_SIGNAL`), keyword conflicts, and oversized projections (`PROJECTION_OVERSIZED` >24k chars), compiles `projection.md` (with a live char budget meter) + `DIRECTORY.md`, and rebuilds the SQLite FTS5 + `log_rows` index.
 2. **Progressive disclosure + click-to-expand:** Load Tier 0 (`DIRECTORY.md`) → infer topic → `open <channel>` (+1 layer) → read full `signals/<id>.md`, `checkpoints/...`, or `search` Archive/Logs on demand. Long signals (>240 chars, unless `pin: true`) collapse to a 1-line headline + `→ signals/<id>.md` in `projection.md`, keeping hot projections comfortably below ~30k-char harness truncation limits with zero data loss.
 3. **Zero-loss logarithmic checkpoint eras:** Raw checkpoint files stay untouched on disk forever. `projection.md` renders the latest 4 checkpoints individually and rolls older months into logarithmic era buckets (newest 2 older months as 1-month eras, older months merged into power-of-two multi-month eras) with exact `→ expand: checkpoints/<first>.md .. <last>.md` pointers.
 4. **Provisional auto-capture + conversational lock:** Pre-compaction, idle sweeps, or overnight dreaming land Signals as `status: provisional`, surfaced in a **Needs Review** banner (and `DREAM_DIGEST.md`) until confirmed (`lock`) or dismissed (`reject`).
@@ -157,13 +158,13 @@ npm run cli -- open acme-app
 # Write & review
 npm run cli -- log alex-health workouts --row '{"date":"2026-12-03","workout":"Upper A","volume":"32000 lb"}'
 npm run cli -- log alex-health apple-health --project-rows 0 --row '{"date":"2026-12-03","steps":"10400","hrv":"62"}'
-npm run cli -- capture acme-app --key acme-app/cache/window-ms --kind decision --body "Test 64ms cache window" --source "chat://2026-12-03"
+npm run cli -- capture acme-app --key acme-app/cache/window-ms --kind decision --effective-date 2026-12-01 --body "Test 64ms cache window" --source "chat://2026-12-03"
 npm run cli -- lock acme-app --all
 npm run cli -- close acme-app <signalId> --reason "shipped"
 
 # Deterministic validation, alignment, date-range search & structured log SQL queries
-npm run cli -- check                                     # catches dup keys, leaks, expired reviewBy, oversized projections
-npm run cli -- align                                     # alias: compile (rebuilds SQLite FTS5 + typed log_rows)
+npm run cli -- check                                     # catches dup keys, Jaccard near-dups, leaks, expired reviewBy, 90d stale decisions, oversized projections
+npm run cli -- align                                     # alias: compile (rebuilds projections with live budget meter, SQLite FTS5 + typed log_rows)
 npm run cli -- search "cache window" --partition acme-app --after 2026-11-01 --before 2026-12-31
 npm run cli -- query-log alex-health workouts --after 2026-11-01 --group-by month --agg '[{"op":"count"},{"op":"avg","column":"volume"}]'
 

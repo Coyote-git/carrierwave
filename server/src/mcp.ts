@@ -160,6 +160,7 @@ const TOOLS = [
               kind: { type: "string", enum: ["fact", "decision", "hypothesis", "constraint"] },
               sourceRef: { type: "string" },
               supersedes: { type: "string" },
+              effectiveDate: { type: "string", description: "Optional YYYY-MM-DD when the underlying event/lab/decision actually occurred (bi-temporal vs createdAt)" },
               reviewBy: { type: "string" },
             },
             required: ["key", "body"],
@@ -194,6 +195,7 @@ const TOOLS = [
               kind: { type: "string", enum: ["fact", "decision", "hypothesis", "constraint"] },
               sourceRef: { type: "string" },
               supersedes: { type: "string" },
+              effectiveDate: { type: "string", description: "Optional YYYY-MM-DD when the underlying event/lab/decision actually occurred (bi-temporal vs createdAt)" },
               reviewBy: { type: "string" },
             },
             required: ["key", "body"],
@@ -231,7 +233,7 @@ const TOOLS = [
   {
     name: "carrier_check",
     description:
-      "Run deterministic integrity checks (duplicate active keys, partition leaks, broken supersedes, missing sourceRefs, expired reviewBy dates, oversized projections, keyword conflicts).",
+      "Run deterministic integrity checks (duplicate active keys, Jaccard near-duplicates, partition leaks, broken supersedes, missing sourceRefs, expired reviewBy dates, 90-day stale unreviewed decisions/hypotheses, oversized projections, keyword conflicts).",
     inputSchema: {
       type: "object",
       properties: {
@@ -446,6 +448,7 @@ async function callTool(name: string, args: Record<string, unknown>): Promise<st
           kind?: SignalKind;
           sourceRef?: string | null;
           supersedes?: string | null;
+          effectiveDate?: string | null;
           reviewBy?: string | null;
         }>) || [],
       });
@@ -476,6 +479,7 @@ async function callTool(name: string, args: Record<string, unknown>): Promise<st
           kind?: SignalKind;
           sourceRef?: string | null;
           supersedes?: string | null;
+          effectiveDate?: string | null;
           reviewBy?: string | null;
         }>) || [],
       });

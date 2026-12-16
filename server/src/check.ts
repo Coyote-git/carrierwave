@@ -11,7 +11,67 @@ import { isNoiseClaimBody } from "./claimNoise.js";
 import type { CarrierConfig, Channel, Diagnostic, Signal } from "./types.js";
 
 // Soft ceiling below ~30k-char tool-output truncation thresholds in common CLI harnesses
-const PROJECTION_WARN_CHARS = 24_000;
+export const PROJECTION_WARN_CHARS = 24_000;
+const STALE_DECISION_DAYS = 90;
+const JACCARD_DUP_THRESHOLD = 0.45;
+const JACCARD_MIN_TOKENS = 6;
+
+const STOPWORDS = new Set([
+  "the", "and", "for", "with", "that", "this", "from", "are", "was", "were",
+  "not", "but", "has", "have", "had", "can", "will", "per", "into", "only",
+  "also", "when", "more", "less", "than", "still", "been", "being", "about",
+  "over", "under", "after", "before", "while", "where", "which", "their",
+  "there", "these", "those", "should", "would", "could", "using", "used",
+]);
+
+function tokenizeForJaccard(text: string): Set<string> {
+  const words = (text || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 3 && !STOPWORDS.has(w) && !/^\d+$/.test(w));
+  return new Set(words);
+}
+
+/**
+ * Deterministic Jaccard near-duplicate detector across active signals in a channel (0 LLM tokens).
+ * Catches overlapping signals stored under different keys so they can be merged cleanly.
+ */
+function detectNearDuplicates(channel: Channel, active: Signal[]): Diagnostic[] {
+  const out: Diagnostic[] = [];
+  const tokenSets = active.map((s) => ({ sig: s, tokens: tokenizeForJaccard(s.body) }));
+
+  for (let i = 0; i < tokenSets.length; i++) {
+    const a = tokenSets[i]!;
+    if (a.tokens.size < JACCARD_MIN_TOKENS) continue;
+    for (let j = i + 1; j < tokenSets.length; j++) {
+      const b = tokenSets[j]!;
+      if (b.tokens.size < JACCARD_MIN_TOKENS) continue;
+      if (a.sig.key === b.sig.key) continue; // handled by DUPLICATE_ACTIVE_KEY
+
+      let intersection = 0;
+      for (const tok of a.tokens) {
+        if (b.tokens.has(tok)) intersection++;
+      }
+      const union = a.tokens.size + b.tokens.size - intersection;
+      if (union === 0) continue;
+      const jaccard = intersection / union;
+      if (jaccard >= JACCARD_DUP_THRESHOLD) {
+        const pct = Math.round(jaccard * 100);
+        out.push({
+          code: "NEAR_DUPLICATE_SIGNAL",
+          severity: "warn",
+          channel: channel.id,
+          signalId: a.sig.id,
+          key: a.sig.key,
+          relatedIds: [b.sig.id],
+          message: `Possible near-duplicate (${pct}% token overlap): \`${a.sig.key}\` overlaps with \`${b.sig.key}\`. Consider consolidating into one canonical signal.`,
+        });
+      }
+    }
+  }
+  return out;
+}
 
 async function resolvePersonPartitions(cfg: CarrierConfig): Promise<Set<string>> {
   if (cfg.personPartitions && cfg.personPartitions.length > 0) {
@@ -239,7 +299,7 @@ export async function checkChannel(channelId: string): Promise<Diagnostic[]> {
       }
     }
 
-    // 7. Expired time-boxed reviewBy date
+    // 7. Expired time-boxed reviewBy date + 90-day staleness nudge for unreviewed decisions/hypotheses
     if (s.reviewBy && s.reviewBy < today) {
       diags.push({
         code: "EXPIRED_REVIEW_BY",
@@ -249,6 +309,26 @@ export async function checkChannel(channelId: string): Promise<Diagnostic[]> {
         key: s.key,
         message: `Signal \`${s.key}\` passed reviewBy date ${s.reviewBy}. Confirm, update, or close.`,
       });
+    } else if (
+      s.status === "locked" &&
+      !s.reviewBy &&
+      (s.kind === "decision" || s.kind === "hypothesis")
+    ) {
+      const refIso = s.updatedAt || s.createdAt;
+      const ts = Date.parse(refIso);
+      if (Number.isFinite(ts)) {
+        const ageDays = Math.floor((Date.now() - ts) / 86_400_000);
+        if (ageDays > STALE_DECISION_DAYS) {
+          diags.push({
+            code: "STALE_UNREVIEWED_SIGNAL",
+            severity: "info",
+            channel: channel.id,
+            signalId: s.id,
+            key: s.key,
+            message: `${s.kind} \`${s.key}\` has been untouched for ${ageDays}d (no reviewBy). Confirm still active or \`carrier close\`.`,
+          });
+        }
+      }
     }
 
     // 8. Atomicity & noise hygiene
@@ -273,8 +353,9 @@ export async function checkChannel(channelId: string): Promise<Diagnostic[]> {
     }
   }
 
-  // 9. Keyword contradiction check across active signals
+  // 9. Keyword contradiction + Jaccard near-duplicate checks across active signals
   diags.push(...detectKeywordConflicts(channel, active));
+  diags.push(...detectNearDuplicates(channel, active));
 
   // 10. Projection size budget warning (avoid ~30k-char harness tool-output truncation)
   const projPath = channelFile(channel.id, "projection.md");

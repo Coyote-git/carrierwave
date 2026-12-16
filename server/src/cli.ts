@@ -81,7 +81,7 @@ Core loop:
   search [query] [--partition p] [--channel c] [--layer all|signal|log|checkpoint|archive] [--after YYYY-MM-DD] [--before YYYY-MM-DD] [--limit 20] [--strict]
   log <channel> <logName> --row '{"col":"val"}' [--source uri] [--project-rows N]
   query-log <channel> <logName> [--after YYYY-MM-DD] [--before YYYY-MM-DD] [--where '[...]'] [--group-by day|week|month|col] [--agg '[...]'] [--order-by date_desc] [--limit 50]
-  capture <channel> --key <k> --body <text> [--kind fact|decision|hypothesis|constraint] [--source uri] [--review-by YYYY-MM-DD] [--title t] [--summary s]
+  capture <channel> --key <k> --body <text> [--kind fact|decision|hypothesis|constraint] [--source uri] [--effective-date YYYY-MM-DD] [--review-by YYYY-MM-DD] [--title t] [--summary s]
   capture <channel> --batch <path.json>        Auto-land provisional signals (+ optional checkpoint)
   lock <channel> --all | --ids id1,id2         Confirm existing provisional signals -> locked
   lock <channel> --key <k> --body <text> ...   Land a new verified (locked) signal directly
@@ -311,6 +311,7 @@ async function main() {
           kind?: SignalKind;
           sourceRef?: string | null;
           supersedes?: string | null;
+          effectiveDate?: string | null;
           reviewBy?: string | null;
           tags?: string[];
         }>;
@@ -345,6 +346,7 @@ async function main() {
           kind: (flagValue(rest, "kind") as SignalKind) || "fact",
           sourceRef: flagValue(rest, "source") || null,
           supersedes: flagValue(rest, "supersedes") || null,
+          effectiveDate: flagValue(rest, "effective-date") || null,
           reviewBy: flagValue(rest, "review-by") || null,
         },
       ],

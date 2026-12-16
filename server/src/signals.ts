@@ -104,6 +104,7 @@ export async function loadSignal(
     supersedes: asNullableString(frontmatter.supersedes),
     supersededBy: asNullableString(frontmatter.supersededBy),
     checkpointId: asNullableString(frontmatter.checkpointId),
+    effectiveDate: asNullableString(frontmatter.effectiveDate),
     reviewBy: asNullableString(frontmatter.reviewBy),
     tags: asStringList(frontmatter.tags),
     createdAt: asString(frontmatter.createdAt, stamp()),
@@ -148,6 +149,7 @@ export async function saveSignal(signal: Signal): Promise<string> {
       sourceRef: signal.sourceRef,
       sourceExcerpt: signal.sourceExcerpt,
       checkpointId: signal.checkpointId,
+      ...(signal.effectiveDate ? { effectiveDate: signal.effectiveDate } : {}),
       reviewBy: signal.reviewBy,
       createdAt: signal.createdAt,
       updatedAt: signal.updatedAt,
@@ -211,6 +213,7 @@ export interface UpsertSignalInput {
   sourceRef?: string | null;
   sourceExcerpt?: string | null;
   supersedes?: string | null;
+  effectiveDate?: string | null;
   reviewBy?: string | null;
   tags?: string[];
   checkpointId?: string | null;
@@ -274,6 +277,7 @@ export async function landSignal(
     supersedes: primaryPredecessor,
     supersededBy: null,
     checkpointId: input.checkpointId ?? null,
+    effectiveDate: input.effectiveDate ?? null,
     reviewBy: input.reviewBy ?? null,
     tags: input.tags || [],
     createdAt: now,
