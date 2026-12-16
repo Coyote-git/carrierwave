@@ -201,23 +201,23 @@ try {
     ],
   });
 
-  // Cold pointer-only lifting log with explicit workout, body_part, and exercise columns
+  // Cold pointer-only lifting log with explicit workout and exercise columns
   const sets = [
-    ["2026-09-12", "Upper A (Push)", "Chest", "Incline Bench Press", "165 lb", "8", "1320"],
-    ["2026-10-18", "Upper A (Push)", "Chest", "Incline Bench Press", "185 lb", "8", "1480"],
-    ["2026-11-22", "Upper A (Push)", "Chest", "Incline Bench Press", "205 lb", "8", "1640"],
-    ["2026-10-20", "Upper B (Pull)", "Back", "Chest-Supported Row", "140 lb", "10", "1400"],
-    ["2026-11-24", "Upper B (Pull)", "Back", "Chest-Supported Row", "160 lb", "10", "1600"],
-    ["2026-11-26", "Upper A (Push)", "Shoulders", "Machine Lateral Raise", "95 lb", "12", "1140"],
+    ["2026-09-12", "Upper A (Push)", "Incline Bench Press", "165 lb", "8", "1320"],
+    ["2026-10-18", "Upper A (Push)", "Incline Bench Press", "185 lb", "8", "1480"],
+    ["2026-11-22", "Upper A (Push)", "Incline Bench Press", "205 lb", "8", "1640"],
+    ["2026-10-20", "Upper B (Pull)", "Chest-Supported Row", "140 lb", "10", "1400"],
+    ["2026-11-24", "Upper B (Pull)", "Chest-Supported Row", "160 lb", "10", "1600"],
+    ["2026-11-26", "Upper A (Push)", "Machine Lateral Raise", "95 lb", "12", "1140"],
   ];
   for (let i = 0; i < sets.length; i++) {
-    const [date, workout, body_part, exercise, weight_lb, reps, volume_lb] = sets[i];
+    const [date, workout, exercise, weight_lb, reps, volume_lb] = sets[i];
     await appendLogRow(
       "alex-health",
       "workout-sets",
-      { date, workout, body_part, exercise, weight_lb, reps, volume_lb },
+      { date, workout, exercise, weight_lb, reps, volume_lb },
       i === 0
-        ? { description: "Per-set lifting telemetry by workout, body part, and exercise (cold table)", projectRows: 0 }
+        ? { description: "Per-set lifting telemetry by workout and exercise (cold table)", projectRows: 0 }
         : {},
     );
   }
@@ -288,8 +288,8 @@ try {
     console.log(`  [${d.severity.toUpperCase()}] ${d.code} (${d.channel}): ${d.message}`);
   }
 
-  // 4. Cold Log SQL Queries (Project Perf Telemetry + Personal Lifting by Body Part)
-  console.log(hr("4. COLD LOG SQL QUERIES — Engineering Perf + Lifting by Body Part"));
+  // 4. Cold Log SQL Queries (Project Perf Telemetry + Personal Lifting by Exercise)
+  console.log(hr("4. COLD LOG SQL QUERIES — Engineering Perf + Lifting by Exercise"));
   const tQ1 = performance.now();
   const perfAgg = await queryLogIndex({
     channel: "acme-app",
@@ -316,19 +316,8 @@ try {
       { op: "sum", column: "volume_lb", as: "total_vol_lb" },
     ],
   });
-  const bodyPartAgg = await queryLogIndex({
-    channel: "alex-health",
-    log: "workout-sets",
-    groupBy: "body_part",
-    agg: [
-      { op: "count", as: "sets" },
-      { op: "sum", column: "volume_lb", as: "total_vol_lb" },
-    ],
-  });
   console.log(`\nalex-health workout-sets by exercise (${(performance.now() - tQ2).toFixed(2)}ms):`);
   console.log(JSON.stringify(liftAgg.rows, null, 2));
-  console.log(`\nalex-health workout-sets by body_part:`);
-  console.log(JSON.stringify(bodyPartAgg.rows, null, 2));
 
   // 5. Partition-isolated bi-temporal date-range search
   console.log(hr("5. PARTITION-ISOLATED DATE-RANGE SEARCH — alex vs sam"));

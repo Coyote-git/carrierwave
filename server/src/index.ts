@@ -419,6 +419,7 @@ export async function searchIndex(
       channel: string | null;
       partition: string;
       title: string;
+      body?: string;
       snippet: string;
       source_ref: string;
       timestamp: string;
@@ -447,7 +448,7 @@ export async function searchIndex(
       `;
       rows = db.prepare(sql).all(...baseParams, limit) as RawHit[];
     } else {
-      const runFts = (matchExpr: string, maxRows: number): RawHit[] => {
+      const runFts = (matchExpr: string, maxRows: number, includeBody = false): RawHit[] => {
         const where = ["docs_fts MATCH ?", ...baseWhere];
         const sql = `
           SELECT
@@ -457,6 +458,7 @@ export async function searchIndex(
             d.channel,
             d.partition,
             d.title,
+            ${includeBody ? "d.body," : ""}
             snippet(docs_fts, 1, '[', ']', '…', 24) AS snippet,
             d.source_ref,
             d.timestamp,
@@ -473,14 +475,32 @@ export async function searchIndex(
       // Pass 1: Precision-first strict AND (all content tokens in one document)
       rows = runFts(buildFtsMatch(tokens, "AND"), limit);
 
-      // Pass 2: Automatic BM25-ranked OR backfill when strict AND returns fewer than `limit` hits
+      // Pass 2: Automatic BM25-ranked OR backfill boosted by distinct matched query-term coverage
       if (tokens.length >= 2 && rows.length < limit) {
         const seen = new Set(rows.map((r) => r.rowid));
-        const orRows = runFts(buildFtsMatch(tokens, "OR"), limit * 2);
-        for (const r of orRows) {
-          if (seen.has(r.rowid)) continue;
-          seen.add(r.rowid);
-          rows.push(r);
+        const poolLimit = Math.min(Math.max(limit * 4, 80), 400);
+        const orRows = runFts(buildFtsMatch(tokens, "OR"), poolLimit, true);
+
+        // Positive coverage signal: prefer documents matching more distinct query terms, tie-break by BM25
+        const stems = tokens.map((t) => {
+          const low = t.toLowerCase();
+          return low.length > 4 ? low.slice(0, Math.max(4, low.length - 2)) : low;
+        });
+        const scored = orRows
+          .filter((r) => !seen.has(r.rowid))
+          .map((r) => {
+            const hay = `${r.title} ${r.body || r.snippet}`.toLowerCase();
+            let coverage = 0;
+            for (const st of stems) {
+              if (hay.includes(st)) coverage++;
+            }
+            return { row: r, coverage };
+          })
+          .sort((a, b) => b.coverage - a.coverage || a.row.rank - b.row.rank);
+
+        for (const item of scored) {
+          seen.add(item.row.rowid);
+          rows.push(item.row);
           if (rows.length >= limit) break;
         }
       }
