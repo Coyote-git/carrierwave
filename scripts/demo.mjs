@@ -149,7 +149,7 @@ try {
     );
   }
 
-  // --- 2. Personal / Household Channels (alex-health vs sam-health): isolation + lifting telemetry ---
+  // --- 2. Personal / Household Channels (alex-health vs sam-health): isolation + click-to-expand + lifting telemetry ---
   await commitSitting("alex-health", {
     mode: "lock",
     title: "Baseline health state",
@@ -162,11 +162,30 @@ try {
         sourceRef: "chat://2026-06-01-intake",
       },
       {
+        key: "alex/alex/training-biomechanics",
+        kind: "fact",
+        summary: "Proximal-first shoulder cueing: scapular retraction before limb drive; prefer strict machines when fatigued.",
+        body: "Detailed biomechanical note: lifelong upper-trap dominance causes shoulder impingement on overhead and lateral movements whenever stabilizers fatigue. Always initiate rows and raises from scapular position, use chest-supported or strict machine variations for hypertrophy blocks, and stop 1-2 reps before form shifts distally to traps or forearms.",
+        sourceRef: "chat://2026-07-18-shoulder-audit",
+      },
+      {
         key: "alex/alex/summer-lab-panel",
         kind: "fact",
         effectiveDate: "2026-06-15",
         body: "Mid-2026 lab panel: Ferritin 42 ng/mL, Vitamin D 52 ng/mL (optimal), fasting glucose 84 mg/dL.",
         sourceRef: "chat://2026-06-18-labs",
+      },
+    ],
+  });
+  await commitSitting("alex-health", {
+    mode: "capture",
+    signals: [
+      {
+        key: "alex/alex/electrolyte-trial",
+        kind: "hypothesis",
+        reviewBy: "2026-12-30",
+        body: "Testing 1g extra sodium pre-workout to reduce late-session fatigue.",
+        sourceRef: "chat://2026-12-10-gym",
       },
     ],
   });
@@ -241,18 +260,22 @@ try {
   const dirText = await fs.readFile(path.join(root, "vault", "DIRECTORY.md"), "utf8");
   console.log(dirText.split("## Active Channels")[1].trim().slice(0, 1050));
 
-  // 2. Tier +1 Software Project projection.md
-  console.log(hr("2. TIER +1 — open acme-app (software project projection.md)"));
-  const projText = await fs.readFile(
-    path.join(root, "vault", "channels", "acme-app", "projection.md"),
-    "utf8",
-  );
-  const bodyOnly = projText.split("---\n").slice(2).join("---\n").trim();
-  const compactView = bodyOnly.replace(
-    /## Operating Context[\s\S]*?(?=## Locked Signals)/,
-    "## Operating Context\n_(active rules & goals omitted for demo brevity)_\n\n---\n\n",
-  );
-  console.log(compactView);
+  // 2. Tier +1 Projections — BOTH Software Project (acme-app) AND Personal Health (alex-health)
+  const printCompactProjection = async (channelId, label) => {
+    console.log(hr(label));
+    const projText = await fs.readFile(
+      path.join(root, "vault", "channels", channelId, "projection.md"),
+      "utf8",
+    );
+    const bodyOnly = projText.split("---\n").slice(2).join("---\n").trim();
+    const compactView = bodyOnly.replace(
+      /## Operating Context[\s\S]*?(?=## Locked Signals)/,
+      "## Operating Context\n_(active rules & goals omitted for demo brevity)_\n\n---\n\n",
+    );
+    console.log(compactView);
+  };
+  await printCompactProjection("acme-app", "2A. TIER +1 — open acme-app (software project projection.md)");
+  await printCompactProjection("alex-health", "2B. TIER +1 — open alex-health (personal health projection.md)");
 
   // 3. Deterministic check (0 LLM tokens)
   console.log(hr("3. DETERMINISTIC CHECK — carrier check (0 LLM tokens)"));
@@ -286,15 +309,26 @@ try {
   const liftAgg = await queryLogIndex({
     channel: "alex-health",
     log: "workout-sets",
-    groupBy: "body_part",
+    groupBy: "exercise",
     agg: [
       { op: "count", as: "sets" },
       { op: "max", column: "weight_lb", as: "top_lb" },
       { op: "sum", column: "volume_lb", as: "total_vol_lb" },
     ],
   });
-  console.log(`\nalex-health workout-sets by body_part (${(performance.now() - tQ2).toFixed(2)}ms):`);
+  const bodyPartAgg = await queryLogIndex({
+    channel: "alex-health",
+    log: "workout-sets",
+    groupBy: "body_part",
+    agg: [
+      { op: "count", as: "sets" },
+      { op: "sum", column: "volume_lb", as: "total_vol_lb" },
+    ],
+  });
+  console.log(`\nalex-health workout-sets by exercise (${(performance.now() - tQ2).toFixed(2)}ms):`);
   console.log(JSON.stringify(liftAgg.rows, null, 2));
+  console.log(`\nalex-health workout-sets by body_part:`);
+  console.log(JSON.stringify(bodyPartAgg.rows, null, 2));
 
   // 5. Partition-isolated bi-temporal date-range search
   console.log(hr("5. PARTITION-ISOLATED DATE-RANGE SEARCH — alex vs sam"));

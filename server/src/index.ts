@@ -310,16 +310,50 @@ export async function rebuildIndex(): Promise<{
   }
 }
 
-/** Sanitize user query text into a safe FTS5 MATCH expression. */
-function toFtsQuery(raw: string): string {
-  const tokens = (raw || "")
-    .trim()
+const SEARCH_STOPWORDS = new Set([
+  "a", "an", "and", "any", "are", "as", "at", "be", "been", "being", "but", "by",
+  "can", "could", "did", "do", "does", "doing", "done", "for", "from", "had", "has",
+  "have", "he", "her", "him", "his", "how", "i", "if", "in", "into", "is", "it",
+  "its", "just", "me", "more", "most", "much", "my", "not", "of", "on", "or", "our",
+  "out", "over", "really", "she", "should", "so", "some", "still", "than", "that",
+  "the", "their", "them", "then", "there", "these", "they", "this", "those", "to",
+  "too", "up", "very", "was", "we", "were", "what", "when", "where", "which", "who",
+  "whom", "whose", "why", "will", "with", "would", "you", "your",
+]);
+
+/** Clean raw user/agent search text into normalized FTS5 tokens (strips punctuation, possessives, stopwords). */
+function tokenizeSearchQuery(raw: string): string[] {
+  const cleaned = (raw || "")
+    .replace(/['’]s\b/gi, "")
+    .replace(/["'’()*^?:,!;.()[\]{}<>/\\]+/g, " ")
+    .trim();
+  if (!cleaned) return [];
+
+  const rawTokens = cleaned
     .split(/\s+/)
-    .map((t) => t.replace(/["'()*^:]/g, "").trim())
+    .map((t) => t.replace(/^-+|-+$/g, "").trim())
     .filter(Boolean);
+
+  const seen = new Set<string>();
+  const deduped: string[] = [];
+  for (const t of rawTokens) {
+    const low = t.toLowerCase();
+    if (!seen.has(low)) {
+      seen.add(low);
+      deduped.push(t);
+    }
+  }
+
+  // Drop stopwords only if meaningful content tokens remain (preserves short literal queries)
+  const content = deduped.filter((t) => !SEARCH_STOPWORDS.has(t.toLowerCase()));
+  return content.length > 0 ? content : deduped;
+}
+
+/** Build a safe FTS5 MATCH expression with either AND (precision) or OR (BM25 recall backfill). */
+function buildFtsMatch(tokens: string[], op: "AND" | "OR"): string {
   if (tokens.length === 0) return "";
   // Quote each token so hyphenated terms like "foo-bar" or "multi-step" never trigger FTS5 NOT syntax
-  return tokens.map((t) => `"${t}"`).join(" AND ");
+  return tokens.map((t) => `"${t}"`).join(` ${op} `);
 }
 
 export async function searchIndex(
@@ -339,87 +373,47 @@ export async function searchIndex(
     await rebuildIndex();
   }
   const cleanRaw = (query || "").trim();
-  const ftsQuery = cleanRaw === "*" ? "" : toFtsQuery(cleanRaw);
+  const tokens = cleanRaw === "*" ? [] : tokenizeSearchQuery(cleanRaw);
   const after = opts.after?.trim() || "";
   const before = opts.before?.trim() || "";
-  if (!ftsQuery && !after && !before) return [];
+  if (tokens.length === 0 && !after && !before) return [];
 
   const db = new DatabaseSync(indexPath, { readOnly: true });
   try {
-    const where: string[] = [];
-    const params: Array<string | number> = [];
-
-    if (ftsQuery) {
-      where.push("docs_fts MATCH ?");
-      params.push(ftsQuery);
-    }
+    const baseWhere: string[] = [];
+    const baseParams: Array<string | number> = [];
 
     if (opts.partition) {
       if (opts.strictPartition) {
-        where.push("d.partition = ?");
-        params.push(opts.partition);
+        baseWhere.push("d.partition = ?");
+        baseParams.push(opts.partition);
       } else {
         // Strict isolation across people/projects, while allowing shared general/household context
-        where.push("d.partition IN (?, 'general', 'household')");
-        params.push(opts.partition);
+        baseWhere.push("d.partition IN (?, 'general', 'household')");
+        baseParams.push(opts.partition);
       }
     }
     if (opts.channel) {
-      where.push("d.channel = ?");
-      params.push(opts.channel);
+      baseWhere.push("d.channel = ?");
+      baseParams.push(opts.channel);
     }
     if (opts.layer && opts.layer !== "all") {
-      where.push("d.layer = ?");
-      params.push(opts.layer);
+      baseWhere.push("d.layer = ?");
+      baseParams.push(opts.layer);
     }
     if (after) {
-      where.push("d.timestamp >= ?");
-      params.push(after);
+      baseWhere.push("d.timestamp >= ?");
+      baseParams.push(after);
     }
     if (before) {
-      where.push("d.timestamp <= ?");
-      params.push(normalizeBeforeBound(before));
+      baseWhere.push("d.timestamp <= ?");
+      baseParams.push(normalizeBeforeBound(before));
     }
 
     const limit = Math.min(Math.max(opts.limit ?? 20, 1), 100);
-    params.push(limit);
 
-    const sql = ftsQuery
-      ? `
-      SELECT
-        d.layer,
-        d.doc_id,
-        d.channel,
-        d.partition,
-        d.title,
-        snippet(docs_fts, 1, '[', ']', '…', 24) AS snippet,
-        d.source_ref,
-        d.timestamp,
-        bm25(docs_fts) AS rank
-      FROM docs_fts
-      JOIN docs d ON d.rowid = docs_fts.rowid
-      WHERE ${where.join(" AND ")}
-      ORDER BY rank ASC
-      LIMIT ?
-    `
-      : `
-      SELECT
-        d.layer,
-        d.doc_id,
-        d.channel,
-        d.partition,
-        d.title,
-        substr(d.body, 1, 220) AS snippet,
-        d.source_ref,
-        d.timestamp,
-        0 AS rank
-      FROM docs d
-      WHERE ${where.join(" AND ")}
-      ORDER BY d.timestamp DESC
-      LIMIT ?
-    `;
-
-    const rows = db.prepare(sql).all(...params) as Array<{
+    type RawHit = {
+      rowid: number;
       layer: SearchHit["layer"];
       doc_id: string;
       channel: string | null;
@@ -429,7 +423,68 @@ export async function searchIndex(
       source_ref: string;
       timestamp: string;
       rank: number;
-    }>;
+    };
+
+    let rows: RawHit[] = [];
+
+    if (tokens.length === 0) {
+      const sql = `
+        SELECT
+          d.rowid,
+          d.layer,
+          d.doc_id,
+          d.channel,
+          d.partition,
+          d.title,
+          substr(d.body, 1, 220) AS snippet,
+          d.source_ref,
+          d.timestamp,
+          0 AS rank
+        FROM docs d
+        WHERE ${baseWhere.join(" AND ")}
+        ORDER BY d.timestamp DESC
+        LIMIT ?
+      `;
+      rows = db.prepare(sql).all(...baseParams, limit) as RawHit[];
+    } else {
+      const runFts = (matchExpr: string, maxRows: number): RawHit[] => {
+        const where = ["docs_fts MATCH ?", ...baseWhere];
+        const sql = `
+          SELECT
+            d.rowid,
+            d.layer,
+            d.doc_id,
+            d.channel,
+            d.partition,
+            d.title,
+            snippet(docs_fts, 1, '[', ']', '…', 24) AS snippet,
+            d.source_ref,
+            d.timestamp,
+            bm25(docs_fts) AS rank
+          FROM docs_fts
+          JOIN docs d ON d.rowid = docs_fts.rowid
+          WHERE ${where.join(" AND ")}
+          ORDER BY rank ASC
+          LIMIT ?
+        `;
+        return db.prepare(sql).all(matchExpr, ...baseParams, maxRows) as RawHit[];
+      };
+
+      // Pass 1: Precision-first strict AND (all content tokens in one document)
+      rows = runFts(buildFtsMatch(tokens, "AND"), limit);
+
+      // Pass 2: Automatic BM25-ranked OR backfill when strict AND returns fewer than `limit` hits
+      if (tokens.length >= 2 && rows.length < limit) {
+        const seen = new Set(rows.map((r) => r.rowid));
+        const orRows = runFts(buildFtsMatch(tokens, "OR"), limit * 2);
+        for (const r of orRows) {
+          if (seen.has(r.rowid)) continue;
+          seen.add(r.rowid);
+          rows.push(r);
+          if (rows.length >= limit) break;
+        }
+      }
+    }
 
     return rows.map((r) => ({
       layer: r.layer,

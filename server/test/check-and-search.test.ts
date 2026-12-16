@@ -340,6 +340,15 @@ test("date-range search, derived log_rows SQL queries, cold pointer-only logs, a
     assert.equal(dateOnly.length, 1);
     assert.ok(dateOnly[0]!.snippet.includes("December"));
 
+    // 3b. Natural-language query with punctuation/stopwords + multi-session OR BM25 backfill
+    const nlHits = await searchIndex("What improved my shoulder stability in November or December?", {
+      partition: "alex",
+      layer: "archive",
+      limit: 5,
+    });
+    assert.ok(nlHits.length >= 2, "tiered AND->OR BM25 should recover multi-session hits");
+    assert.ok(nlHits[0]!.snippet.includes("November"), "exact multi-term match should rank first");
+
     // 4. Structured numeric log_rows query + monthly aggregation
     const filtered = await queryLogIndex({
       channel: "alex-health",
