@@ -4,7 +4,7 @@
 
 Chat is not the system of record. CarrierWave splits memory into four clean layers over plain Obsidian-compatible Markdown and a zero-dependency local SQLite FTS5 index, usable from any harness via CLI (`carrier`) or built-in stdio MCP (`carrier_*` — Hermes, Claude Code, Codex, Antigravity CLI, Cursor, or custom agents).
 
-> **MIT Licensed** — free for personal and commercial use. See [LICENSE](./LICENSE).
+> **Interactive Overview:** [carrierwave.coyotes.cloud](https://carrierwave.coyotes.cloud) · **MIT Licensed** — free for personal and commercial use. See [LICENSE](./LICENSE).
 
 ![CarrierWave split view: Obsidian compiled projection.md on the left and derived SQLite MCP queries on the right](./docs/preview.svg)
 
