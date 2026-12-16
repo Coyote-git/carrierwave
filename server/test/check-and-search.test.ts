@@ -7,7 +7,9 @@ import { createChannel, initVaultScaffold } from "../src/vault.js";
 import { commitSitting, saveSignal } from "../src/signals.js";
 import { checkVault } from "../src/check.js";
 import { alignAll } from "../src/align.js";
-import { searchIndex } from "../src/index.js";
+import { queryLogIndex, searchIndex } from "../src/index.js";
+import { appendLogRow } from "../src/logs.js";
+import { handleMcpMessage } from "../src/mcp.js";
 
 async function withTempEnv(fn: (root: string) => Promise<void>) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "carrier-check-"));
@@ -226,5 +228,190 @@ test("FTS5 searchIndex strictly isolates alex vs sam partitions across signals a
     assert.ok(samHits.length >= 2);
     assert.ok(samHits.every((h) => h.partition === "sam" || h.partition === "general"));
     assert.ok(!samHits.some((h) => h.snippet.toLowerCase().includes("endurance")));
+  });
+});
+
+test("date-range search, derived log_rows SQL queries, cold pointer-only logs, and MCP scope", async () => {
+  await withTempEnv(async (root) => {
+    await initVaultScaffold();
+    await createChannel({
+      id: "alex-health",
+      title: "Alex Health",
+      domain: "health",
+      partition: "alex",
+    });
+    await createChannel({
+      id: "sam-health",
+      title: "Sam Health",
+      domain: "health",
+      partition: "sam",
+    });
+
+    // Archive turns across distinct dates for after/before range testing
+    const archDir = path.join(root, "archive", "hub", "imessage", "2026-11");
+    await fs.mkdir(archDir, { recursive: true });
+    await fs.writeFile(
+      path.join(archDir, "dates.jsonl"),
+      [
+        JSON.stringify({
+          ts: "2026-10-15T09:00:00Z",
+          sessionId: "s-oct",
+          source: "imessage",
+          host: "hub",
+          partition: "alex",
+          role: "user",
+          text: "October shoulder warm-up felt tight during presses",
+        }),
+        JSON.stringify({
+          ts: "2026-11-12T14:30:00Z",
+          sessionId: "s-nov",
+          source: "imessage",
+          host: "hub",
+          partition: "alex",
+          role: "user",
+          text: "November shoulder stability improved after face pulls",
+        }),
+        JSON.stringify({
+          ts: "2026-12-05T18:00:00Z",
+          sessionId: "s-dec",
+          source: "imessage",
+          host: "hub",
+          partition: "alex",
+          role: "user",
+          text: "December shoulder press hit a clean rep PR",
+        }),
+      ].join("\n") + "\n",
+      "utf8",
+    );
+
+    // Cold high-volume log (projectRows: 0) with unit-bearing numeric cells
+    await appendLogRow(
+      "alex-health",
+      "telemetry",
+      { date: "2026-10-20", metric: "volume", value: "28,500 lb", rpe: "8.0" },
+      { description: "Cold training telemetry", projectRows: 0 },
+    );
+    await appendLogRow("alex-health", "telemetry", {
+      date: "2026-11-05",
+      metric: "volume",
+      value: "32,000 lb",
+      rpe: "8.5",
+    });
+    await appendLogRow("alex-health", "telemetry", {
+      date: "2026-11-19",
+      metric: "volume",
+      value: "34,000 lb",
+      rpe: "9.0",
+    });
+    await appendLogRow("sam-health", "metrics", {
+      date: "2026-11-10",
+      marker: "hormone-a",
+      level: "22.5",
+    });
+
+    await alignAll();
+
+    // 1. Verify cold log renders as 1-line pointer in projection.md (no table rows dumped)
+    const projPath = path.join(root, "vault", "channels", "alex-health", "projection.md");
+    const proj = await fs.readFile(projPath, "utf8");
+    assert.ok(proj.includes("Cold Log Tables"));
+    assert.ok(proj.includes("logs/telemetry.md"));
+    assert.ok(proj.includes("3 rows, 2026-10-20..2026-11-19"));
+    assert.ok(proj.includes("carrier_query_log"));
+    assert.ok(!proj.includes("28,500 lb"), "cold log row data should not bloat projection.md");
+
+    // 2. Date-range FTS5 search + inclusive YYYY-MM-DD before bound
+    const novOnly = await searchIndex("shoulder", {
+      partition: "alex",
+      layer: "archive",
+      after: "2026-11-01",
+      before: "2026-11-12",
+    });
+    assert.equal(novOnly.length, 1);
+    assert.ok(novOnly[0]!.snippet.includes("November"));
+
+    // 3. Date-only search without a keyword
+    const dateOnly = await searchIndex("", {
+      partition: "alex",
+      layer: "archive",
+      after: "2026-12-01",
+      before: "2026-12-31",
+    });
+    assert.equal(dateOnly.length, 1);
+    assert.ok(dateOnly[0]!.snippet.includes("December"));
+
+    // 4. Structured numeric log_rows query + monthly aggregation
+    const filtered = await queryLogIndex({
+      channel: "alex-health",
+      log: "telemetry",
+      after: "2026-11-01",
+      before: "2026-11-30",
+      where: [{ column: "value", op: ">=", value: 33000 }],
+    });
+    assert.equal(filtered.mode, "rows");
+    assert.equal(filtered.totalMatched, 1);
+    assert.equal(filtered.rows[0]!.date, "2026-11-19");
+
+    const grouped = await queryLogIndex({
+      channel: "alex-health",
+      log: "telemetry",
+      groupBy: "month",
+      agg: [
+        { op: "count", as: "sessions" },
+        { op: "avg", column: "value", as: "avg_vol" },
+        { op: "max", column: "rpe", as: "max_rpe" },
+      ],
+    });
+    assert.equal(grouped.mode, "aggregate");
+    assert.equal(grouped.rows.length, 2);
+    assert.equal(grouped.rows[0]!.group_key, "2026-10");
+    assert.equal(grouped.rows[0]!.avg_vol, 28500);
+    assert.equal(grouped.rows[1]!.group_key, "2026-11");
+    assert.equal(grouped.rows[1]!.sessions, 2);
+    assert.equal(grouped.rows[1]!.avg_vol, 33000);
+    assert.equal(grouped.rows[1]!.max_rpe, 9);
+
+    // 5. Reject unsafe column names (injection protection)
+    await assert.rejects(
+      () =>
+        queryLogIndex({
+          channel: "alex-health",
+          log: "telemetry",
+          where: [{ column: 'value"); DROP TABLE docs; --', op: "=", value: "1" }],
+        }),
+      /Invalid column name/,
+    );
+
+    // 6. MCP carrier_query_log enforces CARRIER_ALLOWED_CHANNELS
+    const prevAllowed = process.env.CARRIER_ALLOWED_CHANNELS;
+    process.env.CARRIER_ALLOWED_CHANNELS = "sam-health";
+    try {
+      const okResp = (await handleMcpMessage({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: {
+          name: "carrier_query_log",
+          arguments: { channel: "sam-health", logName: "metrics" },
+        },
+      })) as { result: { isError?: boolean; content: Array<{ text: string }> } };
+      assert.ok(!okResp.result.isError);
+      assert.ok(okResp.result.content[0]!.text.includes("22.5"));
+
+      const deniedResp = (await handleMcpMessage({
+        jsonrpc: "2.0",
+        id: 2,
+        method: "tools/call",
+        params: {
+          name: "carrier_query_log",
+          arguments: { channel: "alex-health", logName: "telemetry" },
+        },
+      })) as { result: { isError?: boolean; content: Array<{ text: string }> } };
+      assert.equal(deniedResp.result.isError, true);
+      assert.ok(deniedResp.result.content[0]!.text.includes("Access denied"));
+    } finally {
+      if (prevAllowed === undefined) delete process.env.CARRIER_ALLOWED_CHANNELS;
+      else process.env.CARRIER_ALLOWED_CHANNELS = prevAllowed;
+    }
   });
 });

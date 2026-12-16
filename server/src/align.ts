@@ -350,11 +350,35 @@ export async function compileChannelProjection(
   }
   sections.push(sigLines.join("\n"));
 
-  // Recent Time-Series Log Tails (Layer 1)
+  // Recent Time-Series Log Tails (Layer 1) — cold logs (projectRows: 0) render as 1-line pointers
   if (logs.length > 0) {
     const logLines: string[] = [`## Telemetry & Logs (${logs.length})`];
+    const coldPointers: string[] = [];
     for (const log of logs) {
-      const tail = log.rows.slice(-5);
+      const maxRows = typeof log.projectRows === "number" ? Math.max(0, log.projectRows) : 5;
+      if (maxRows === 0) {
+        const dates = log.rows
+          .map((r) => (r.date || r.Date || r.timestamp || "").slice(0, 10))
+          .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+          .sort();
+        const span =
+          dates.length >= 2
+            ? `, ${dates[0]}..${dates[dates.length - 1]}`
+            : dates.length === 1
+              ? `, ${dates[0]}`
+              : "";
+        const colsPreview =
+          log.columns.length > 0
+            ? ` · cols: ${log.columns.slice(0, 10).join(", ")}${log.columns.length > 10 ? ", …" : ""}`
+            : "";
+        const desc = log.description ? ` — ${makeHeadline(log.description, 100)}` : "";
+        coldPointers.push(
+          `- \`logs/${log.name}.md\` (${log.rows.length} rows${span}; cold — query via \`carrier_query_log\`)${colsPreview}${desc}`,
+        );
+        continue;
+      }
+
+      const tail = log.rows.slice(-maxRows);
       logLines.push(
         `\n### \`logs/${log.name}.md\` (${log.rows.length} rows total; showing last ${tail.length})`,
       );
@@ -368,6 +392,10 @@ export async function compileChannelProjection(
           );
         }
       }
+    }
+    if (coldPointers.length > 0) {
+      logLines.push("\n### Cold Log Tables (indexed in SQLite — query on demand)\n");
+      logLines.push(...coldPointers);
     }
     sections.push(logLines.join("\n"));
   }

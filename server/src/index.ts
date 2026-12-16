@@ -12,7 +12,14 @@ import { getArchiveRoot, getIndexPath } from "./paths.js";
 import { listChannels, listCheckpoints } from "./vault.js";
 import { listSignals } from "./signals.js";
 import { listLogs } from "./logs.js";
-import type { ArchiveTurn, SearchHit } from "./types.js";
+import type {
+  ArchiveTurn,
+  LogAggSpec,
+  LogQueryOptions,
+  LogQueryResult,
+  LogWhereClause,
+  SearchHit,
+} from "./types.js";
 
 const SCHEMA_SQL = `
 PRAGMA journal_mode = WAL;
@@ -33,6 +40,21 @@ CREATE TABLE IF NOT EXISTS docs (
 CREATE INDEX IF NOT EXISTS idx_docs_partition ON docs(partition);
 CREATE INDEX IF NOT EXISTS idx_docs_channel ON docs(channel);
 CREATE INDEX IF NOT EXISTS idx_docs_layer ON docs(layer);
+CREATE INDEX IF NOT EXISTS idx_docs_timestamp ON docs(timestamp);
+
+CREATE TABLE IF NOT EXISTS log_rows (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  channel TEXT NOT NULL,
+  partition TEXT NOT NULL,
+  log_name TEXT NOT NULL,
+  row_index INTEGER NOT NULL,
+  row_date TEXT,
+  row_json TEXT NOT NULL,
+  num_json TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_log_rows_lookup ON log_rows(channel, log_name, row_date);
+CREATE INDEX IF NOT EXISTS idx_log_rows_partition ON log_rows(partition, log_name, row_date);
 
 CREATE VIRTUAL TABLE IF NOT EXISTS docs_fts USING fts5(
   title,
@@ -55,6 +77,39 @@ CREATE TABLE IF NOT EXISTS meta (
   value TEXT NOT NULL
 );
 `;
+
+const NUMERIC_CELL_RE =
+  /^\s*([+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s*(?:%|lb|lbs|kg|g|mg|mcg|ug|iu|ml|ul|cm|in|mm|kcal|cal|bpm|mmhg|ng\/ml|ng\/dl|pg\/ml|nmol\/l|mmol\/l|uiu\/ml|mg\/dl|k\/ul|m\/ul|u\/l|miu\/l|g\/dl|min|sec|s|hrs?|h|d|days?|sets?|reps?)?\s*$/i;
+
+function extractNumericMap(row: Record<string, string>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [k, raw] of Object.entries(row)) {
+    const v = (raw ?? "").trim();
+    if (!v) continue;
+    // Never parse ISO dates or clock times as numbers
+    if (/^\d{4}-\d{2}-\d{2}/.test(v) || /^\d{1,2}:\d{2}/.test(v)) continue;
+    const m = v.match(NUMERIC_CELL_RE);
+    if (!m) continue;
+    const parsed = Number(m[1]!.replace(/,/g, ""));
+    if (Number.isFinite(parsed)) {
+      out[k] = parsed;
+    }
+  }
+  return out;
+}
+
+function normalizeRowDate(row: Record<string, string>): string | null {
+  const raw = (row.date || row.Date || row.timestamp || "").trim();
+  if (!raw) return null;
+  const iso = raw.match(/^(\d{4}-\d{2}-\d{2}(?:[T ][\d:.+-Z]+)?)/);
+  return iso ? iso[1]! : raw;
+}
+
+function normalizeBeforeBound(before: string): string {
+  const b = before.trim();
+  // Bare YYYY-MM-DD should include all timestamps on that calendar day while preserving B-tree range use
+  return /^\d{4}-\d{2}-\d{2}$/.test(b) ? `${b}T99` : b;
+}
 
 async function walkJsonlFiles(rootDir: string): Promise<string[]> {
   if (!fsSync.existsSync(rootDir)) return [];
@@ -98,11 +153,16 @@ export async function rebuildIndex(): Promise<{
     db.exec(SCHEMA_SQL);
     db.exec("BEGIN");
     db.exec("DELETE FROM docs");
+    db.exec("DELETE FROM log_rows");
     db.exec("INSERT INTO docs_fts(docs_fts) VALUES('rebuild')");
 
     const insert = db.prepare(
       `INSERT INTO docs (layer, doc_id, channel, partition, title, body, source_ref, timestamp)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    const insertLogRow = db.prepare(
+      `INSERT INTO log_rows (channel, partition, log_name, row_index, row_date, row_json, num_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
     );
 
     let channelCount = 0;
@@ -149,6 +209,7 @@ export async function rebuildIndex(): Promise<{
           const text = log.columns
             .map((c) => `${c}: ${r[c] ?? ""}`)
             .join(" | ");
+          const rowDate = normalizeRowDate(r);
           insert.run(
             "log",
             `${log.name}#${i + 1}`,
@@ -157,7 +218,16 @@ export async function rebuildIndex(): Promise<{
             `log/${log.name} row ${i + 1}`,
             text,
             `log://${ch.id}/${log.name}#${i + 1}`,
-            r.date || r.Date || r.timestamp || ch.updatedAt,
+            rowDate || ch.updatedAt,
+          );
+          insertLogRow.run(
+            ch.id,
+            ch.partition,
+            log.name,
+            i + 1,
+            rowDate,
+            JSON.stringify(r),
+            JSON.stringify(extractNumericMap(r)),
           );
         }
       }
@@ -259,6 +329,8 @@ export async function searchIndex(
     strictPartition?: boolean;
     channel?: string;
     layer?: "all" | "signal" | "log" | "checkpoint" | "archive" | "channel";
+    after?: string;
+    before?: string;
     limit?: number;
   } = {},
 ): Promise<SearchHit[]> {
@@ -266,13 +338,21 @@ export async function searchIndex(
   if (!fsSync.existsSync(indexPath)) {
     await rebuildIndex();
   }
-  const ftsQuery = toFtsQuery(query);
-  if (!ftsQuery) return [];
+  const cleanRaw = (query || "").trim();
+  const ftsQuery = cleanRaw === "*" ? "" : toFtsQuery(cleanRaw);
+  const after = opts.after?.trim() || "";
+  const before = opts.before?.trim() || "";
+  if (!ftsQuery && !after && !before) return [];
 
   const db = new DatabaseSync(indexPath, { readOnly: true });
   try {
-    const where: string[] = ["docs_fts MATCH ?"];
-    const params: Array<string | number> = [ftsQuery];
+    const where: string[] = [];
+    const params: Array<string | number> = [];
+
+    if (ftsQuery) {
+      where.push("docs_fts MATCH ?");
+      params.push(ftsQuery);
+    }
 
     if (opts.partition) {
       if (opts.strictPartition) {
@@ -292,11 +372,20 @@ export async function searchIndex(
       where.push("d.layer = ?");
       params.push(opts.layer);
     }
+    if (after) {
+      where.push("d.timestamp >= ?");
+      params.push(after);
+    }
+    if (before) {
+      where.push("d.timestamp <= ?");
+      params.push(normalizeBeforeBound(before));
+    }
 
     const limit = Math.min(Math.max(opts.limit ?? 20, 1), 100);
     params.push(limit);
 
-    const sql = `
+    const sql = ftsQuery
+      ? `
       SELECT
         d.layer,
         d.doc_id,
@@ -311,6 +400,22 @@ export async function searchIndex(
       JOIN docs d ON d.rowid = docs_fts.rowid
       WHERE ${where.join(" AND ")}
       ORDER BY rank ASC
+      LIMIT ?
+    `
+      : `
+      SELECT
+        d.layer,
+        d.doc_id,
+        d.channel,
+        d.partition,
+        d.title,
+        substr(d.body, 1, 220) AS snippet,
+        d.source_ref,
+        d.timestamp,
+        0 AS rank
+      FROM docs d
+      WHERE ${where.join(" AND ")}
+      ORDER BY d.timestamp DESC
       LIMIT ?
     `;
 
@@ -337,6 +442,243 @@ export async function searchIndex(
       timestamp: r.timestamp,
       score: Number(r.rank),
     }));
+  } finally {
+    db.close();
+  }
+}
+
+const SAFE_COL_RE = /^[A-Za-z0-9_ -]{1,64}$/;
+
+function assertSafeColumn(col: string): string {
+  const clean = (col || "").trim();
+  if (!SAFE_COL_RE.test(clean)) {
+    throw new Error(`Invalid column name: "${col}"`);
+  }
+  return clean;
+}
+
+function jsonPath(col: string): string {
+  return `$."${assertSafeColumn(col)}"`;
+}
+
+function parseNumericFilterValue(v: string | number): number | null {
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  const s = String(v).trim();
+  if (!s) return null;
+  const n = Number(s.replace(/,/g, ""));
+  return Number.isFinite(n) ? n : null;
+}
+
+function buildWhereClauses(
+  clauses: LogWhereClause[] | undefined,
+  where: string[],
+  params: Array<string | number>,
+): void {
+  if (!clauses || clauses.length === 0) return;
+  const allowedOps = new Set(["=", "!=", ">", ">=", "<", "<=", "contains"]);
+  for (const c of clauses) {
+    if (!allowedOps.has(c.op)) {
+      throw new Error(`Unsupported where operator: "${c.op}"`);
+    }
+    const jp = jsonPath(c.column);
+    if (c.op === "contains") {
+      where.push(`LOWER(COALESCE(json_extract(row_json, '${jp}'), '')) LIKE '%' || LOWER(?) || '%'`);
+      params.push(String(c.value ?? ""));
+      continue;
+    }
+    const num = parseNumericFilterValue(c.value);
+    if (c.op === ">" || c.op === ">=" || c.op === "<" || c.op === "<=") {
+      if (num !== null) {
+        where.push(`json_extract(num_json, '${jp}') ${c.op} ?`);
+        params.push(num);
+      } else {
+        where.push(`json_extract(row_json, '${jp}') ${c.op} ?`);
+        params.push(String(c.value ?? ""));
+      }
+      continue;
+    }
+    if (c.op === "=") {
+      if (typeof c.value === "number" && num !== null) {
+        where.push(`(json_extract(num_json, '${jp}') = ? OR json_extract(row_json, '${jp}') = ?)`);
+        params.push(num, String(c.value));
+      } else {
+        where.push(`LOWER(COALESCE(json_extract(row_json, '${jp}'), '')) = LOWER(?)`);
+        params.push(String(c.value ?? ""));
+      }
+      continue;
+    }
+    if (c.op === "!=") {
+      if (typeof c.value === "number" && num !== null) {
+        where.push(`(json_extract(num_json, '${jp}') IS NULL OR json_extract(num_json, '${jp}') != ?)`);
+        params.push(num);
+      } else {
+        where.push(`LOWER(COALESCE(json_extract(row_json, '${jp}'), '')) != LOWER(?)`);
+        params.push(String(c.value ?? ""));
+      }
+    }
+  }
+}
+
+function hasLogRowsTable(indexPath: string): boolean {
+  if (!fsSync.existsSync(indexPath)) return false;
+  const db = new DatabaseSync(indexPath, { readOnly: true });
+  try {
+    const row = db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'log_rows'")
+      .get();
+    return Boolean(row);
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * Safe, parameterized structured query over Layer 1 log tables via the derived SQLite `log_rows` table.
+ * Enforces channel scoping and validates all column identifiers before compiling JSON path expressions.
+ */
+export async function queryLogIndex(opts: LogQueryOptions): Promise<LogQueryResult> {
+  const channel = (opts.channel || "").trim();
+  const logName = (opts.log || "").trim().replace(/\.md$/, "");
+  if (!channel || !logName) {
+    throw new Error("Both channel and log name are required for queryLogIndex.");
+  }
+
+  const indexPath = getIndexPath();
+  if (!hasLogRowsTable(indexPath)) {
+    await rebuildIndex();
+  }
+
+  const db = new DatabaseSync(indexPath, { readOnly: true });
+  try {
+    const where: string[] = ["channel = ?", "log_name = ?"];
+    const params: Array<string | number> = [channel, logName];
+
+    if (opts.after?.trim()) {
+      where.push("row_date >= ?");
+      params.push(opts.after.trim());
+    }
+    if (opts.before?.trim()) {
+      where.push("row_date <= ?");
+      params.push(normalizeBeforeBound(opts.before));
+    }
+    buildWhereClauses(opts.where, where, params);
+
+    const whereSql = where.join(" AND ");
+    const limit = Math.min(Math.max(opts.limit ?? 50, 1), 500);
+
+    const hasGroupOrAgg = Boolean(opts.groupBy?.trim()) || Boolean(opts.agg && opts.agg.length > 0);
+    if (hasGroupOrAgg) {
+      const specs: LogAggSpec[] =
+        opts.agg && opts.agg.length > 0 ? opts.agg : [{ op: "count", as: "count" }];
+      const selectParts: string[] = [];
+      let groupExpr: string | null = null;
+      const groupByRaw = opts.groupBy?.trim();
+
+      if (groupByRaw) {
+        if (groupByRaw === "day") {
+          groupExpr = "substr(row_date, 1, 10)";
+        } else if (groupByRaw === "month") {
+          groupExpr = "substr(row_date, 1, 7)";
+        } else if (groupByRaw === "week") {
+          groupExpr = "strftime('%Y-W%W', substr(row_date, 1, 10))";
+        } else {
+          groupExpr = `COALESCE(json_extract(row_json, '${jsonPath(groupByRaw)}'), '')`;
+        }
+        selectParts.push(`${groupExpr} AS group_key`);
+      }
+
+      const validAggOps = new Set(["count", "sum", "avg", "min", "max"]);
+      for (let i = 0; i < specs.length; i++) {
+        const s = specs[i]!;
+        if (!validAggOps.has(s.op)) {
+          throw new Error(`Unsupported aggregation op: "${s.op}"`);
+        }
+        const alias = assertSafeColumn(
+          s.as || (s.column ? `${s.op}_${s.column}` : s.op),
+        ).replace(/[^A-Za-z0-9_]/g, "_");
+        if (s.op === "count") {
+          if (s.column) {
+            selectParts.push(`COUNT(json_extract(row_json, '${jsonPath(s.column)}')) AS "${alias}"`);
+          } else {
+            selectParts.push(`COUNT(*) AS "${alias}"`);
+          }
+        } else {
+          if (!s.column) {
+            throw new Error(`Aggregation "${s.op}" requires a column name.`);
+          }
+          const numExpr = `json_extract(num_json, '${jsonPath(s.column)}')`;
+          if (s.op === "avg") {
+            selectParts.push(`ROUND(AVG(${numExpr}), 4) AS "${alias}"`);
+          } else {
+            selectParts.push(`${s.op.toUpperCase()}(${numExpr}) AS "${alias}"`);
+          }
+        }
+      }
+
+      const groupSql = groupExpr ? `GROUP BY ${groupExpr} ORDER BY group_key ASC` : "";
+      const sql = `SELECT ${selectParts.join(", ")} FROM log_rows WHERE ${whereSql} ${groupSql} LIMIT ?`;
+      const rows = db.prepare(sql).all(...params, limit) as Array<Record<string, unknown>>;
+      const totalRow = db
+        .prepare(`SELECT COUNT(*) AS cnt FROM log_rows WHERE ${whereSql}`)
+        .get(...params) as { cnt: number } | undefined;
+
+      return {
+        mode: "aggregate",
+        channel,
+        log: logName,
+        ...(groupByRaw ? { groupBy: groupByRaw } : {}),
+        totalMatched: Number(totalRow?.cnt ?? 0),
+        returned: rows.length,
+        rows,
+      };
+    }
+
+    const totalRow = db
+      .prepare(`SELECT COUNT(*) AS cnt FROM log_rows WHERE ${whereSql}`)
+      .get(...params) as { cnt: number } | undefined;
+
+    let orderSql = "ORDER BY row_date DESC, row_index DESC";
+    const ord = opts.orderBy?.trim();
+    if (ord === "date_asc") {
+      orderSql = "ORDER BY row_date ASC, row_index ASC";
+    } else if (ord === "date_desc" || !ord) {
+      orderSql = "ORDER BY row_date DESC, row_index DESC";
+    } else {
+      const m = ord.match(/^(.+)_(asc|desc)$/i);
+      if (m) {
+        const jp = jsonPath(m[1]!);
+        const dir = m[2]!.toUpperCase();
+        orderSql = `ORDER BY COALESCE(json_extract(num_json, '${jp}'), json_extract(row_json, '${jp}')) ${dir}, row_index ${dir}`;
+      }
+    }
+
+    const rawRows = db
+      .prepare(
+        `SELECT row_index, row_date, row_json FROM log_rows WHERE ${whereSql} ${orderSql} LIMIT ?`,
+      )
+      .all(...params, limit) as Array<{
+      row_index: number;
+      row_date: string | null;
+      row_json: string;
+    }>;
+
+    const rows = rawRows.map((r) => {
+      const parsed = JSON.parse(r.row_json) as Record<string, unknown>;
+      return {
+        _rowIndex: r.row_index,
+        ...(r.row_date ? { _date: r.row_date } : {}),
+        ...parsed,
+      };
+    });
+
+    return {
+      mode: "rows",
+      channel,
+      log: logName,
+      totalMatched: Number(totalRow?.cnt ?? 0),
+      returned: rows.length,
+      rows,
+    };
   } finally {
     db.close();
   }

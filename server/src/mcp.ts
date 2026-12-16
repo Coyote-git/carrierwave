@@ -18,9 +18,9 @@ import {
 import { appendLogRow } from "./logs.js";
 import { checkVault } from "./check.js";
 import { alignAll, compileChannelProjection, compileDirectory } from "./align.js";
-import { searchIndex } from "./index.js";
+import { queryLogIndex, searchIndex } from "./index.js";
 import { runDoctor, runIngest } from "./ingest.js";
-import type { SignalKind } from "./types.js";
+import type { LogAggSpec, LogWhereClause, SignalKind } from "./types.js";
 
 interface JsonRpcRequest {
   jsonrpc?: string;
@@ -51,11 +51,11 @@ const TOOLS = [
   {
     name: "carrier_search",
     description:
-      "Fast partition-safe FTS5 search across Signals, Logs, Checkpoints, and Layer 0 Archive transcripts.",
+      "Fast partition-safe FTS5 + date-range search across Signals, Logs, Checkpoints, and Layer 0 Archive transcripts. Supports keyword queries, optional after/before ISO date bounds (YYYY-MM-DD), or date-only range queries with empty query.",
     inputSchema: {
       type: "object",
       properties: {
-        query: { type: "string", description: "Search query text" },
+        query: { type: "string", description: "Search query text (optional if after/before is provided)" },
         partition: {
           type: "string",
           description: "Partition to isolate search within (strongly recommended)",
@@ -65,16 +65,59 @@ const TOOLS = [
           type: "string",
           enum: ["all", "signal", "log", "checkpoint", "archive", "channel"],
         },
+        after: { type: "string", description: "Inclusive lower date/timestamp bound (YYYY-MM-DD or ISO)" },
+        before: { type: "string", description: "Inclusive upper date/timestamp bound (YYYY-MM-DD or ISO)" },
         limit: { type: "number" },
         strictPartition: { type: "boolean" },
       },
-      required: ["query"],
+    },
+  },
+  {
+    name: "carrier_query_log",
+    description:
+      "Structured, partition-safe SQL query over any Layer 1 log table (including cold pointer-only logs with projectRows: 0). Supports date ranges (after/before), typed numeric/string where filters (= != > >= < <= contains), groupBy (day/week/month/column), and count/sum/avg/min/max aggregations.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        channel: { type: "string", description: "Channel slug owning the log table" },
+        logName: { type: "string", description: "Log table name (without .md)" },
+        after: { type: "string", description: "Inclusive lower date bound (YYYY-MM-DD)" },
+        before: { type: "string", description: "Inclusive upper date bound (YYYY-MM-DD)" },
+        where: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              column: { type: "string" },
+              op: { type: "string", enum: ["=", "!=", ">", ">=", "<", "<=", "contains"] },
+              value: { oneOf: [{ type: "string" }, { type: "number" }] },
+            },
+            required: ["column", "op", "value"],
+          },
+        },
+        groupBy: { type: "string", description: "Optional grouping: day | week | month | <column>" },
+        agg: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              op: { type: "string", enum: ["count", "sum", "avg", "min", "max"] },
+              column: { type: "string" },
+              as: { type: "string" },
+            },
+            required: ["op"],
+          },
+        },
+        orderBy: { type: "string", description: "date_desc (default), date_asc, or <column>_asc / <column>_desc" },
+        limit: { type: "number", description: "Max rows returned (default 50, max 500)" },
+      },
+      required: ["channel", "logName"],
     },
   },
   {
     name: "carrier_log",
     description:
-      "Append a structured cross-day time-series row to a channel's Layer 1 log table (weight, vitals, workouts, prs, doses, metrics, events) and realign the channel. The last 5 rows auto-project into projection.md as the live 'most current' view. Keep high-frequency intraday scratch logs (e.g. individual meals or daily pill checkmarks) in daily notes instead of logging every item here.",
+      "Append a structured cross-day time-series row to a channel's Layer 1 log table (weight, vitals, workouts, prs, doses, metrics, events) and realign the channel. The last 5 rows auto-project into projection.md by default (set projectRows: 0 for high-volume cold tables that project as a 1-line pointer and are queried via carrier_query_log). Keep high-frequency intraday scratch logs (e.g. individual meals or daily pill checkmarks) in daily notes instead of logging every item here.",
     inputSchema: {
       type: "object",
       properties: {
@@ -86,6 +129,10 @@ const TOOLS = [
         row: { type: "object", description: "Key-value column map for the new row" },
         sourceRef: { type: "string", description: "Optional archive:// or vault:// provenance URI" },
         description: { type: "string" },
+        projectRows: {
+          type: "number",
+          description: "Optional number of tail rows shown in projection.md (default 5; 0 = cold pointer-only table)",
+        },
       },
       required: ["channel", "logName", "row"],
     },
@@ -341,6 +388,8 @@ async function callTool(name: string, args: Record<string, unknown>): Promise<st
         partition,
         channel,
         layer: (args.layer as "all") || "all",
+        after: args.after ? String(args.after) : undefined,
+        before: args.before ? String(args.before) : undefined,
         limit: typeof args.limit === "number" ? args.limit : 20,
         strictPartition,
       });
@@ -348,6 +397,22 @@ async function callTool(name: string, args: Record<string, unknown>): Promise<st
         ? hits.filter((h) => !h.channel || scopedChannels.has(h.channel))
         : hits;
       return JSON.stringify({ count: filteredHits.length, hits: filteredHits }, null, 2);
+    }
+    case "carrier_query_log": {
+      const ch = String(args.channel || "");
+      assertReadAllowed(ch);
+      const res = await queryLogIndex({
+        channel: ch,
+        log: String(args.logName || args.log || ""),
+        after: args.after ? String(args.after) : undefined,
+        before: args.before ? String(args.before) : undefined,
+        where: Array.isArray(args.where) ? (args.where as LogWhereClause[]) : undefined,
+        groupBy: args.groupBy ? String(args.groupBy) : undefined,
+        agg: Array.isArray(args.agg) ? (args.agg as LogAggSpec[]) : undefined,
+        orderBy: args.orderBy ? String(args.orderBy) : undefined,
+        limit: typeof args.limit === "number" ? args.limit : undefined,
+      });
+      return JSON.stringify(res, null, 2);
     }
     case "carrier_log": {
       const ch = String(args.channel);
@@ -359,6 +424,7 @@ async function callTool(name: string, args: Record<string, unknown>): Promise<st
         {
           sourceRef: args.sourceRef ? String(args.sourceRef) : null,
           description: args.description ? String(args.description) : undefined,
+          projectRows: typeof args.projectRows === "number" ? args.projectRows : undefined,
         },
       );
       await alignAll({ channel: ch });

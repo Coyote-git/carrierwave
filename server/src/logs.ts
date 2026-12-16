@@ -90,6 +90,13 @@ export function parseLogMarkdown(
     }
   }
 
+  let projectRows: number | undefined;
+  if (typeof frontmatter.projectRows === "number" && Number.isFinite(frontmatter.projectRows)) {
+    projectRows = Math.max(0, Math.floor(frontmatter.projectRows));
+  } else if (frontmatter.cold === true) {
+    projectRows = 0;
+  }
+
   return {
     name,
     channel: asString(frontmatter.channel, channelId),
@@ -98,6 +105,7 @@ export function parseLogMarkdown(
     columns: columns.length ? columns : tableColumns,
     rows,
     notes: noteLines.join("\n").trim(),
+    projectRows,
   };
 }
 
@@ -130,6 +138,7 @@ export function serializeLogTable(table: LogTable): string {
       channel: table.channel,
       partition: table.partition,
       description: table.description || undefined,
+      projectRows: typeof table.projectRows === "number" ? table.projectRows : undefined,
       columns: cols,
       updatedAt: new Date().toISOString(),
     },
@@ -172,7 +181,7 @@ export async function appendLogRow(
   channelId: string,
   logName: string,
   row: Record<string, unknown>,
-  opts: { description?: string; sourceRef?: string | null; columns?: string[] } = {},
+  opts: { description?: string; sourceRef?: string | null; columns?: string[]; projectRows?: number } = {},
 ): Promise<{ path: string; rowCount: number; table: LogTable }> {
   const ch = await loadChannel(channelId);
   const cleanName = slugify(logName);
@@ -198,6 +207,11 @@ export async function appendLogRow(
       ? Array.from(new Set([...opts.columns, ...Object.keys(normalizedRow)]))
       : Object.keys(normalizedRow);
 
+  const projectRows =
+    typeof opts.projectRows === "number" && Number.isFinite(opts.projectRows)
+      ? Math.max(0, Math.floor(opts.projectRows))
+      : existing?.projectRows;
+
   const table: LogTable = {
     name: cleanName,
     channel: ch.id,
@@ -206,6 +220,7 @@ export async function appendLogRow(
     columns,
     rows: [...(existing?.rows || []), normalizedRow],
     notes: existing?.notes || "",
+    projectRows,
   };
 
   const p = logFile(channelId, cleanName);

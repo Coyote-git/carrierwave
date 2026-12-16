@@ -156,14 +156,16 @@ npm run cli -- open acme-app
 
 # Write & review
 npm run cli -- log alex-health workouts --row '{"date":"2026-12-03","workout":"Upper A","volume":"32000 lb"}'
+npm run cli -- log alex-health apple-health --project-rows 0 --row '{"date":"2026-12-03","steps":"10400","hrv":"62"}'
 npm run cli -- capture acme-app --key acme-app/cache/window-ms --kind decision --body "Test 64ms cache window" --source "chat://2026-12-03"
 npm run cli -- lock acme-app --all
 npm run cli -- close acme-app <signalId> --reason "shipped"
 
-# Deterministic validation, alignment & search
+# Deterministic validation, alignment, date-range search & structured log SQL queries
 npm run cli -- check                                     # catches dup keys, leaks, expired reviewBy, oversized projections
-npm run cli -- align                                     # alias: compile
-npm run cli -- search "cache window" --partition acme-app
+npm run cli -- align                                     # alias: compile (rebuilds SQLite FTS5 + typed log_rows)
+npm run cli -- search "cache window" --partition acme-app --after 2026-11-01 --before 2026-12-31
+npm run cli -- query-log alex-health workouts --after 2026-11-01 --group-by month --agg '[{"op":"count"},{"op":"avg","column":"volume"}]'
 
 # Crash-safe Archive ingestion & completeness audit
 npm run cli -- ingest --source all                       # hermes (all profiles) | claude | agy
@@ -180,7 +182,7 @@ Run the built-in stdio JSON-RPC 2.0 MCP server:
 node --no-warnings server/dist/cli.js mcp
 ```
 
-Exposes 13 native tools: `carrier_directory`, `carrier_open`, `carrier_search`, `carrier_log`, `carrier_capture`, `carrier_lock`, `carrier_close`, `carrier_reject`, `carrier_check`, `carrier_align`, `carrier_channel_new`, `carrier_doctor`, and `carrier_ingest`.
+Exposes 14 native tools: `carrier_directory`, `carrier_open`, `carrier_search`, `carrier_query_log`, `carrier_log`, `carrier_capture`, `carrier_lock`, `carrier_close`, `carrier_reject`, `carrier_check`, `carrier_align`, `carrier_channel_new`, `carrier_doctor`, and `carrier_ingest`.
 
 ### Claude Code / Antigravity / Cursor (JSON `mcpServers`)
 

@@ -106,6 +106,48 @@ export interface LogTable {
   columns: string[];
   rows: Array<Record<string, string>>;
   notes: string;
+  /** Number of recent rows to render in projection.md (default 5; 0 = cold pointer-only log) */
+  projectRows?: number;
+}
+
+export type LogWhereOp = "=" | "!=" | ">" | ">=" | "<" | "<=" | "contains";
+
+export interface LogWhereClause {
+  column: string;
+  op: LogWhereOp;
+  value: string | number;
+}
+
+export type LogAggOp = "count" | "sum" | "avg" | "min" | "max";
+
+export interface LogAggSpec {
+  op: LogAggOp;
+  column?: string;
+  as?: string;
+}
+
+export interface LogQueryOptions {
+  channel: string;
+  log: string;
+  after?: string;
+  before?: string;
+  where?: LogWhereClause[];
+  /** Group rows by "day" | "week" | "month" | column name */
+  groupBy?: string;
+  agg?: LogAggSpec[];
+  /** "date_desc" (default), "date_asc", or "<column>_asc" / "<column>_desc" */
+  orderBy?: string;
+  limit?: number;
+}
+
+export interface LogQueryResult {
+  mode: "rows" | "aggregate";
+  channel: string;
+  log: string;
+  groupBy?: string;
+  totalMatched: number;
+  returned: number;
+  rows: Array<Record<string, unknown>>;
 }
 
 export interface ArchiveTurn {
