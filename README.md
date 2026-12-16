@@ -4,7 +4,29 @@
 
 Chat is not the system of record. CarrierWave splits memory into four clean layers over plain Obsidian-compatible Markdown and a zero-dependency local SQLite FTS5 index, usable from any harness via CLI (`carrier`) or built-in stdio MCP (`carrier_*` — Hermes, Claude Code, Codex, Antigravity CLI, Cursor, or custom agents).
 
-> Source-available (**PolyForm Noncommercial 1.0.0**) — free for personal, non-commercial use. See [LICENSE](./LICENSE) and [NOTICE](./NOTICE).
+> **MIT Licensed** — free for personal and commercial use. See [LICENSE](./LICENSE).
+
+![CarrierWave split view: Obsidian compiled projection.md on the left and derived SQLite MCP queries on the right](./docs/preview.svg)
+
+---
+
+## Try It in 3 Seconds (Zero-Touch Sandbox Demo)
+
+Requires **Node.js 22+** (zero runtime npm dependencies — uses built-in `node:sqlite`).
+
+```bash
+git clone https://github.com/Coyote-git/carrierwave.git
+cd carrierwave
+npm install && npm run build
+npm run demo    # spins up an isolated /tmp sandbox vault, runs open/check/query-log/search, cleans up
+npm run bench   # runs the 25-case deterministic memory eval (Raw FTS5 vs CarrierWave)
+```
+
+Or install globally in one line (macOS / Linux):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Coyote-git/carrierwave/main/scripts/install.sh | bash
+```
 
 ---
 
@@ -48,17 +70,9 @@ Layer 0 — Archive (Crash-safe immutable raw transcripts, outside Obsidian Sync
 
 ---
 
-## 60-Second Quick Start
-
-Requires **Node.js 22+**.
+## 60-Second Vault Setup
 
 ```bash
-git clone https://github.com/Coyote-git/carrierwave.git
-cd carrierwave
-npm install
-npm run build
-npm test
-
 # Initialize a fresh vault at ~/Documents/CarrierWave
 npm run cli -- init
 npm run cli -- channel-new --title "Acme App" --domain projects --partition acme-app
@@ -69,6 +83,25 @@ npm run cli -- lock acme-app \
   --source "chat://design-session"
 npm run cli -- open acme-app
 ```
+
+---
+
+## Why Not Just Raw SQL / FTS5 Over Transcripts? (`npm run bench`)
+
+Standard QA benchmarks test *known-target lookup* (the prompt names what to search for). Daily life with a persistent agent also requires **ambient constraint recall** (remembering allergies, freezes, or lab floors *before* you know to search), **current truth over noisy revisions**, **hard partition isolation**, and **structured telemetry math**.
+
+Run `npm run bench` (zero LLM calls, 100% deterministic, ~0.5 ms median latency):
+
+| Category (5 cases each) | Raw Transcript FTS5 | CarrierWave |
+| --- | :---: | :---: |
+| A. Ambient Constraints (keyword absent from prompt) | 0 / 5 | **5 / 5** |
+| B. Current Truth (superseding old revisions cleanly) | 0 / 5 | **5 / 5** |
+| C. Hard Partition Isolation (0 cross-person bleed) | 0 / 5 | **5 / 5** |
+| D. Cold SQL Math & Bi-Temporal `effectiveDate` | 0 / 5 | **5 / 5** |
+| E. Known-Target Verbatim Lookup (parity check) | **5 / 5** | **5 / 5** |
+| **Total (25 cases)** | **5 / 25** | **25 / 25** |
+
+**Honest tradeoffs:** raw transcript FTS5 costs `0` upfront context tokens and needs zero grooming. CarrierWave trades ~600–5,000 tokens of pre-loaded `projection.md` context and light periodic curation (assisted by `carrier check` + optional nightly dreaming) for deterministic hot-state recall, human auditability in Obsidian, and airtight partition boundaries — while keeping raw Layer 0 transcripts + SQLite FTS5 right underneath so verbatim lookup stays at parity.
 
 ---
 

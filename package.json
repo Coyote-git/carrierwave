@@ -1,15 +1,44 @@
 {
   "name": "carrierwave",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "private": false,
-  "description": "CarrierWave — files-first personal memory architecture: Layer 0 Archive, Layer 1 Logs, Layer 2 Signals, Layer 3 deterministic Projections + Directory, CLI & MCP server (source-available, non-commercial)",
-  "license": "PolyForm-Noncommercial-1.0.0",
+  "description": "Files-first personal memory engine for AI agents: immutable Archive, Layer 1 Logs + SQL queries, atomic Signals, and deterministic Obsidian Projections (CLI & MCP, zero runtime deps)",
+  "license": "MIT",
   "author": "Coyote-git",
+  "homepage": "https://github.com/Coyote-git/carrierwave#readme",
   "repository": {
     "type": "git",
-    "url": "https://git.coyotes.cloud/coyotes/carrierwave.git"
+    "url": "https://github.com/Coyote-git/carrierwave.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Coyote-git/carrierwave/issues"
+  },
+  "keywords": [
+    "mcp",
+    "ai-agents",
+    "agent-memory",
+    "obsidian",
+    "markdown",
+    "sqlite",
+    "fts5",
+    "local-first",
+    "claude-code",
+    "hermes"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
   },
   "type": "module",
+  "files": [
+    "server/dist",
+    "skills",
+    "scripts",
+    "benchmarks",
+    "docs",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
   "bin": {
     "carrier": "./server/dist/cli.js",
     "carrierwave": "./server/dist/cli.js"
@@ -17,13 +46,16 @@
   "scripts": {
     "cli": "NODE_OPTIONS='--no-warnings' tsx server/src/cli.ts",
     "mcp": "NODE_OPTIONS='--no-warnings' tsx server/src/cli.ts mcp",
-    "build": "tsc -p tsconfig.json",
+    "build": "rm -rf server/dist && tsc -p tsconfig.json",
     "test": "NODE_OPTIONS='--no-warnings' tsx --test --test-concurrency=1 server/test/**/*.test.ts",
-    "test:unit": "NODE_OPTIONS='--no-warnings' tsx --test --test-concurrency=1 server/test/**/*.test.ts"
+    "test:unit": "NODE_OPTIONS='--no-warnings' tsx --test --test-concurrency=1 server/test/**/*.test.ts",
+    "demo": "node --no-warnings scripts/demo.mjs",
+    "bench": "node --no-warnings benchmarks/run.mjs",
+    "prepublishOnly": "npm run build && npm test"
   },
   "devDependencies": {
-    "@types/node": "^24.0.15",
     "tsx": "^4.20.3",
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "@types/node": "^24.0.15"
   }
 }

@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 /**
  * CarrierWave CLI — Communications / Signals personal memory engine.
  */

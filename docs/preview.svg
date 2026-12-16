@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 630" width="1160" height="630" role="img" aria-label="CarrierWave split view: Obsidian compiled projection.md on the left and local SQLite MCP query results on the right">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1020"/>
+      <stop offset="100%" stop-color="#111827"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#a78bfa"/>
+    </linearGradient>
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="110%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <rect width="1160" height="630" rx="16" fill="url(#bg)"/>
+
+  <!-- Top Header -->
+  <text x="32" y="42" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="22" font-weight="700">CarrierWave v3</text>
+  <rect x="208" y="24" width="338" height="24" rx="12" fill="#1e293b" stroke="#334155"/>
+  <text x="220" y="40" fill="#38bdf8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">Obsidian Markdown SoT  +  Node 22 SQLite FTS5</text>
+
+  <rect x="868" y="24" width="260" height="24" rx="12" fill="#172554" stroke="#1d4ed8"/>
+  <text x="883" y="40" fill="#93c5fd" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">Zero runtime deps · MIT · CLI &amp; MCP</text>
+
+  <!-- Left Pane: Obsidian projection.md -->
+  <g filter="url(#shadow)">
+    <rect x="28" y="66" width="582" height="510" rx="12" fill="#0f172a" stroke="#1e293b" stroke-width="1.5"/>
+    <rect x="28" y="66" width="582" height="36" rx="12" fill="#1e293b"/>
+    <rect x="28" y="90" width="582" height="12" fill="#1e293b"/>
+    <circle cx="48" cy="84" r="5" fill="#ef4444"/>
+    <circle cx="66" cy="84" r="5" fill="#f59e0b"/>
+    <circle cx="84" cy="84" r="5" fill="#22c55e"/>
+    <text x="104" y="88" fill="#cbd5e1" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">Obsidian — channels/alex-health/projection.md</text>
+  </g>
+
+  <!-- Left Pane Content -->
+  <text x="48" y="130" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="16" font-weight="700">Projection — Alex Health (alex-health)</text>
+  <!-- Live Budget Meter -->
+  <rect x="48" y="142" width="542" height="28" rx="6" fill="#172033" stroke="#334155"/>
+  <rect x="52" y="146" width="4" height="20" rx="2" fill="url(#accent)"/>
+  <text x="64" y="160" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5">Domain: <tspan fill="#e2e8f0">health</tspan> · Partition: <tspan fill="#38bdf8">alex</tspan> · Budget: <tspan fill="#4ade80">14,820 / 24,000 (62%)</tspan></text>
+
+  <!-- Needs Review -->
+  <text x="48" y="196" fill="#fbbf24" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" font-weight="700">Needs Review</text>
+  <rect x="48" y="204" width="542" height="38" rx="6" fill="#272011" stroke="#713f12"/>
+  <text x="58" y="220" fill="#fde68a" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">[PROVISIONAL] alex/alex/electrolyte-trial (reviewBy 2026-12-30)</text>
+  <text x="58" y="235" fill="#d97706" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">Testing 1g extra sodium pre-workout · confirm via carrier_lock</text>
+
+  <!-- Locked Signals -->
+  <text x="48" y="268" fill="#a78bfa" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" font-weight="700">Locked Signals (pinned verbatim · long signals click-to-expand)</text>
+
+  <rect x="48" y="278" width="542" height="44" rx="6" fill="#131c31" stroke="#1e293b"/>
+  <text x="58" y="295" fill="#38bdf8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">alex/alex/hard-constraints  <tspan fill="#f472b6">[PINNED]</tspan></text>
+  <text x="58" y="312" fill="#e2e8f0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">Severe peanut allergy. Skip intervals when morning HRV &lt; 45 ms.</text>
+
+  <rect x="48" y="328" width="542" height="44" rx="6" fill="#131c31" stroke="#1e293b"/>
+  <text x="58" y="345" fill="#38bdf8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">alex/alex/training-biomechanics  <tspan fill="#94a3b8">-&gt; signals/sig-2026-07-18.md</tspan></text>
+  <text x="58" y="362" fill="#cbd5e1" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">Proximal-first shoulder cueing; strict machines when fatigued...</text>
+
+  <rect x="48" y="378" width="542" height="38" rx="6" fill="#131c31" stroke="#1e293b"/>
+  <text x="58" y="394" fill="#38bdf8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">alex/alex/summer-lab-panel  <tspan fill="#34d399">[2026-06-15]</tspan></text>
+  <text x="58" y="409" fill="#cbd5e1" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">Ferritin 24 ng/mL (low), Vit D 52, fasting insulin 5.8 uIU/mL.</text>
+
+  <!-- Cold Log Tables -->
+  <text x="48" y="442" fill="#38bdf8" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" font-weight="700">Cold Log Tables (projectRows: 0 — indexed in SQLite)</text>
+  <rect x="48" y="452" width="542" height="54" rx="6" fill="#0d1b2a" stroke="#1e3a5f"/>
+  <text x="58" y="470" fill="#7dd3fc" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">- logs/workout-sets.md (1,403 rows, 2026-01..2026-12; cold)</text>
+  <text x="58" y="486" fill="#7dd3fc" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">- logs/labs-raw.md (355 rows, 2025-02..2026-11; cold)</text>
+  <text x="58" y="500" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">0 rows dumped into projection · query on demand via carrier_query_log</text>
+
+  <!-- Timeline -->
+  <text x="48" y="532" fill="#94a3b8" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" font-weight="700">Timeline (51 checkpoints — logarithmic eras, zero loss)</text>
+  <text x="48" y="550" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">- 2026-07..2026-08 (21 checkpoints) -&gt; expand: checkpoints/...</text>
+  <text x="48" y="565" fill="#cbd5e1" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">- 2026-12-15 — Locked baseline targets -&gt; archive://hub/chat#L880</text>
+
+  <!-- Right Pane: MCP Tools & SQL Output -->
+  <g filter="url(#shadow)">
+    <rect x="630" y="66" width="502" height="510" rx="12" fill="#0f172a" stroke="#1e293b" stroke-width="1.5"/>
+    <rect x="630" y="66" width="502" height="36" rx="12" fill="#1e293b"/>
+    <rect x="630" y="90" width="502" height="12" fill="#1e293b"/>
+    <circle cx="650" cy="84" r="5" fill="#ef4444"/>
+    <circle cx="668" cy="84" r="5" fill="#f59e0b"/>
+    <circle cx="686" cy="84" r="5" fill="#22c55e"/>
+    <text x="706" y="88" fill="#cbd5e1" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">Agent MCP Calls — Derived SQLite (0.4ms)</text>
+  </g>
+
+  <!-- Right Pane Call 1: carrier_query_log -->
+  <text x="650" y="126" fill="#4ade80" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700">$ carrier query-log alex-health workout-sets \</text>
+  <text x="662" y="143" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">--where '[{"column":"exercise","op":"contains","value":"Incline"}]'</text>
+  <text x="662" y="159" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">--group-by month --agg '[{"op":"max","column":"weight_lb"}]'</text>
+
+  <rect x="650" y="170" width="462" height="122" rx="6" fill="#090f1d" stroke="#1e293b"/>
+  <text x="662" y="190" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">// 1,403 cold rows queried in 1.1ms (units auto-parsed)</text>
+  <text x="662" y="210" fill="#e2e8f0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5">[</text>
+  <text x="674" y="228" fill="#7dd3fc" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5">{ "month": "2026-09", "sets": 10, "max_lb": 165 },</text>
+  <text x="674" y="246" fill="#7dd3fc" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5">{ "month": "2026-10", "sets": 12, "max_lb": 185 },</text>
+  <text x="674" y="264" fill="#4ade80" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5">{ "month": "2026-11", "sets": 15, "max_lb": 205 }</text>
+  <text x="662" y="282" fill="#e2e8f0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5">]</text>
+
+  <!-- Right Pane Call 2: carrier_search -->
+  <text x="650" y="320" fill="#4ade80" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700">$ carrier search "ferritin" --partition alex \</text>
+  <text x="662" y="337" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">--after 2026-06-01 --before 2026-11-30</text>
+
+  <rect x="650" y="348" width="462" height="86" rx="6" fill="#090f1d" stroke="#1e293b"/>
+  <text x="662" y="367" fill="#34d399" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">count: 2  (0.6ms · partition=alex · 0 cross-partition leaks)</text>
+  <text x="662" y="388" fill="#cbd5e1" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">[signal]  2026-06-15  Mid-2026 lab panel: [Ferritin] 24 ng/mL</text>
+  <text x="662" y="407" fill="#cbd5e1" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">[archive] 2026-11-12  archive://hub/chat#L42 [Ferritin] retest</text>
+  <text x="662" y="424" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">sam-health rows strictly excluded by partition + MCP allowlist</text>
+
+  <!-- Right Pane Call 3: carrier check -->
+  <text x="650" y="462" fill="#4ade80" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700">$ carrier check</text>
+  <rect x="650" y="472" width="462" height="88" rx="6" fill="#090f1d" stroke="#1e293b"/>
+  <text x="662" y="491" fill="#4ade80" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">ok: true · errors: 0 · 0 LLM tokens (3.5ms)</text>
+  <text x="662" y="511" fill="#fbbf24" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">[WARN] NEAR_DUPLICATE_SIGNAL (56% Jaccard overlap)</text>
+  <text x="662" y="528" fill="#93c5fd" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">[INFO] PROVISIONAL_PENDING   alex/alex/electrolyte-trial</text>
+  <text x="662" y="545" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">Also checks: partition leaks · broken supersedes · 90d staleness</text>
+
+  <!-- Footer -->
+  <text x="32" y="606" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5">github.com/Coyote-git/carrierwave   ·   npm run demo   ·   npm run bench (25/25 local memory eval)</text>
+</svg>

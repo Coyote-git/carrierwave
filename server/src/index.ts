@@ -79,7 +79,7 @@ CREATE TABLE IF NOT EXISTS meta (
 `;
 
 const NUMERIC_CELL_RE =
-  /^\s*([+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s*(?:%|lb|lbs|kg|g|mg|mcg|ug|iu|ml|ul|cm|in|mm|kcal|cal|bpm|mmhg|ng\/ml|ng\/dl|pg\/ml|nmol\/l|mmol\/l|uiu\/ml|mg\/dl|k\/ul|m\/ul|u\/l|miu\/l|g\/dl|min|sec|s|hrs?|h|d|days?|sets?|reps?)?\s*$/i;
+  /^\s*([+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s*(?:%|lb|lbs|kg|g|mg|mcg|ug|iu|ml|ul|cm|in|mm|kcal|cal|bpm|mmhg|ng\/ml|ng\/dl|pg\/ml|nmol\/l|mmol\/l|uiu\/ml|mg\/dl|k\/ul|m\/ul|u\/l|miu\/l|g\/dl|ms|min|sec|s|hrs?|h|d|days?|sets?|reps?)?\s*$/i;
 
 function extractNumericMap(row: Record<string, string>): Record<string, number> {
   const out: Record<string, number> = {};
