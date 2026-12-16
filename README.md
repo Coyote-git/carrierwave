@@ -86,11 +86,29 @@ npm run cli -- open acme-app
 
 ---
 
-## Why Not Just Raw SQL / FTS5 Over Transcripts? (`npm run bench`)
+## Benchmarks
 
-Standard QA benchmarks test *known-target lookup* (the prompt names what to search for). Daily life with a persistent agent also requires **ambient constraint recall** (remembering allergies, freezes, or lab floors *before* you know to search), **current truth over noisy revisions**, **hard partition isolation**, and **structured telemetry math**.
+### 1. Public `LongMemEval_S` Retrieval Recall (470 questions, zero-LLM)
 
-Run `npm run bench` (zero LLM calls, 100% deterministic, ~0.5 ms median latency):
+Evaluates CarrierWave's **Layer 0 Archive + SQLite FTS5 `searchIndex()` alone** against all 470 answerable questions of the official [`xiaowu0162/longmemeval-cleaned`](https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned) (`LongMemEval_S`) dataset, passing each **unmodified raw question** directly into `searchIndex()` (zero harness keyword rewriting, zero embeddings, zero LLM calls, 72.7s total on Apple Silicon):
+
+| Official Category | N | Hit@5 | Hit@10 | Hit@20 | All-Sessions@10 | All-Sessions@20 | MRR |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `knowledge-update` | 72 | 100.0% | **100.0%** | 100.0% | 98.6% | 98.6% | 0.99 |
+| `single-session-assistant` | 56 | 98.2% | **100.0%** | 100.0% | 100.0% | 100.0% | 0.95 |
+| `multi-session` | 121 | 97.5% | **99.2%** | 100.0% | 84.3% | 92.6% | 0.87 |
+| `single-session-user` | 64 | 96.9% | **96.9%** | 98.4% | 96.9% | 98.4% | 0.92 |
+| `temporal-reasoning` | 127 | 89.8% | **94.5%** | 99.2% | 85.0% | 94.5% | 0.80 |
+| `single-session-preference` | 30 | 63.3% | **76.7%** | 93.3% | 76.7% | 93.3% | 0.39 |
+| **Overall (Raw-Q, unmodified)** | **470** | **93.6%** | **96.4%** | **99.1%** | **89.8%** | **95.7%** | **0.86** |
+
+> **Scope note (being transparent):** This measures **session retrieval recall** (not end-to-end LLM-judged QA accuracy) and **only exercises Layer 0 cold archive search** — completely without CarrierWave's compiled `projection.md`, locked Signals, or Layer 1 `log_rows` SQL. Notice that `single-session-preference` is the weakest lexical-only category (`76.7% Hit@10`, `0.39 MRR`), which is specifically why CarrierWave compiles standing preferences and constraints into pre-loaded `projection.md` in live usage. Reproduce locally: `node --no-warnings benchmarks/longmemeval.mjs --limit 500`.
+
+### 2. Why Not Just Raw SQL / FTS5 Over Transcripts? (`npm run bench` — 25-Case Synthetic Micro-Eval)
+
+Standard retrieval benchmarks test *known-target lookup*. Daily life with a persistent agent also requires **ambient constraint recall** (remembering allergies, freezes, or rules *before* you know to search), **current truth over noisy revisions**, **hard partition isolation**, and **structured telemetry math**.
+
+Run `npm run bench` (25-case synthetic micro-eval, zero LLM calls, ~0.5 ms median latency):
 
 | Category (5 cases each) | Raw Transcript FTS5 | CarrierWave |
 | --- | :---: | :---: |
@@ -101,7 +119,7 @@ Run `npm run bench` (zero LLM calls, 100% deterministic, ~0.5 ms median latency)
 | E. Known-Target Verbatim Lookup (parity check) | **5 / 5** | **5 / 5** |
 | **Total (25 cases)** | **5 / 25** | **25 / 25** |
 
-**Honest tradeoffs:** raw transcript FTS5 costs `0` upfront context tokens and needs zero grooming. CarrierWave trades ~600–5,000 tokens of pre-loaded `projection.md` context and light periodic curation (assisted by `carrier check` + optional nightly dreaming) for deterministic hot-state recall, human auditability in Obsidian, and airtight partition boundaries — while keeping raw Layer 0 transcripts + SQLite FTS5 right underneath so verbatim lookup stays at parity.
+**Honest tradeoffs:** raw transcript FTS5 costs `0` upfront context tokens and needs zero grooming. CarrierWave trades ~600–5,000 tokens of pre-loaded `projection.md` context and light periodic curation (assisted by `carrier check` + optional nightly dreaming) for deterministic hot-state recall, human auditability in Obsidian, and airtight partition boundaries — while keeping raw Layer 0 transcripts + SQLite FTS5 right underneath so cold retrieval stays at 96.4% Hit@10 / 99.1% Hit@20.
 
 ---
 

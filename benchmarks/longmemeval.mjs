@@ -261,37 +261,38 @@ try {
   const elapsed = ((performance.now() - tStart) / 1000).toFixed(1);
   const pct = (n, d) => `${((n / Math.max(d, 1)) * 100).toFixed(1)}%`;
 
-  console.log(`\nLongMemEval_S Retrieval Benchmark (${sample.length}q, completed in ${elapsed}s)`);
+  console.log(`\nLongMemEval_S Retrieval Recall Benchmark (${sample.length}q, zero-LLM, ${elapsed}s)`);
   console.log("=".repeat(92));
-  console.log("  Category                    |  N | Raw-Q Hit@10 | Kw Hit@5     | Kw Hit@10     | All@10 | MRR");
+  console.log("  Category                    |  N | Raw Hit@5 | Raw Hit@10 | Raw Hit@20 | All@10 | All@20 | MRR");
   console.log("-".repeat(92));
 
   const types = Array.from(new Set(stats.map((s) => s.type))).sort();
   for (const t of types) {
     const g = stats.filter((s) => s.type === t);
-    const rawH10 = g.filter((x) => x.sRaw.hit10).length;
-    const kwH5 = g.filter((x) => x.sKw.hit5).length;
-    const kwH10 = g.filter((x) => x.sKw.hit10).length;
-    const kwAll10 = g.filter((x) => x.sKw.allIn10).length;
-    const mrr = g.reduce((a, x) => a + x.sKw.mrr, 0) / g.length;
+    const h5 = g.filter((x) => x.sRaw.hit5).length;
+    const h10 = g.filter((x) => x.sRaw.hit10).length;
+    const h20 = g.filter((x) => x.sRaw.hit20).length;
+    const a10 = g.filter((x) => x.sRaw.allIn10).length;
+    const a20 = g.filter((x) => x.sRaw.allIn20).length;
+    const mrr = g.reduce((a, x) => a + x.sRaw.mrr, 0) / g.length;
     console.log(
-      `  ${t.padEnd(27)} | ${String(g.length).padStart(2)} | ${pct(rawH10, g.length).padStart(12)} | ${pct(kwH5, g.length).padStart(12)} | ${pct(kwH10, g.length).padStart(13)} | ${pct(kwAll10, g.length).padStart(6)} | ${mrr.toFixed(2)}`,
+      `  ${t.padEnd(27)} | ${String(g.length).padStart(2)} | ${pct(h5, g.length).padStart(9)} | ${pct(h10, g.length).padStart(10)} | ${pct(h20, g.length).padStart(10)} | ${pct(a10, g.length).padStart(6)} | ${pct(a20, g.length).padStart(6)} | ${mrr.toFixed(2)}`,
     );
   }
 
-  const rawH10 = stats.filter((x) => x.sRaw.hit10).length;
-  const kwH5 = stats.filter((x) => x.sKw.hit5).length;
-  const kwH10 = stats.filter((x) => x.sKw.hit10).length;
-  const kwH20 = stats.filter((x) => x.sKw.hit20).length;
-  const kwAll10 = stats.filter((x) => x.sKw.allIn10).length;
-  const zeroRet = stats.filter((x) => x.sKw.totalReturned === 0).length;
-  const mrr = stats.reduce((a, x) => a + x.sKw.mrr, 0) / stats.length;
+  const h5 = stats.filter((x) => x.sRaw.hit5).length;
+  const h10 = stats.filter((x) => x.sRaw.hit10).length;
+  const h20 = stats.filter((x) => x.sRaw.hit20).length;
+  const a10 = stats.filter((x) => x.sRaw.allIn10).length;
+  const a20 = stats.filter((x) => x.sRaw.allIn20).length;
+  const zeroRet = stats.filter((x) => x.sRaw.totalReturned === 0).length;
+  const mrr = stats.reduce((a, x) => a + x.sRaw.mrr, 0) / stats.length;
 
   console.log("-".repeat(92));
   console.log(
-    `  OVERALL                     | ${String(stats.length).padStart(2)} | ${pct(rawH10, stats.length).padStart(12)} | ${pct(kwH5, stats.length).padStart(12)} | ${pct(kwH10, stats.length).padStart(13)} | ${pct(kwAll10, stats.length).padStart(6)} | ${mrr.toFixed(2)}`,
+    `  OVERALL (Raw-Q, unmodified) | ${String(stats.length).padStart(3)} | ${pct(h5, stats.length).padStart(9)} | ${pct(h10, stats.length).padStart(10)} | ${pct(h20, stats.length).padStart(10)} | ${pct(a10, stats.length).padStart(6)} | ${pct(a20, stats.length).padStart(6)} | ${mrr.toFixed(2)}`,
   );
-  console.log(`  Kw Hit@20: ${pct(kwH20, stats.length)}  |  Queries returning 0 hits: ${zeroRet}/${stats.length}`);
+  console.log(`  Zero-hit queries: ${zeroRet}/${stats.length}`);
   console.log("=".repeat(92));
 
   console.log(`\nTop failure samples (${misses.length} misses on All@10):`);
