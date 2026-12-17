@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="CarrierWave: files-first memory architecture for AI agents. Immutable Archive, append-only Logs with SQL queries, atomic Signals, and deterministic Projections over CLI and MCP.">
-  <title>CarrierWave — Signal &amp; Projection Memory for AI Agents</title>
+  <meta name="description" content="CarrierWave gives Claude, Cursor, Hermes, and OpenClaw clean, local Markdown memory organized into separate channels and compiled 1-page Projections you can read in Obsidian.">
+  <title>CarrierWave — Clean Per-Channel Memory for Your AI</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <link rel="stylesheet" href="./styles.css">
   <script src="./app.js" defer></script>
@@ -26,22 +26,22 @@
         <span class="brand-ver">v3.1</span>
       </a>
       <nav class="nav" aria-label="Primary">
-        <a href="#architecture">Spectrum</a>
-        <a href="#inspector">Projection</a>
-        <a href="#compare">Signal vs. Noise</a>
-        <a href="#benchmarks">Recall</a>
-        <a href="#install">Connect</a>
+        <a href="#why">Why Projections</a>
+        <a href="#how">How It Works</a>
+        <a href="#inspector">See It Live</a>
+        <a href="#architecture">Under the Hood</a>
+        <a href="#install">Get Started</a>
       </nav>
       <div class="topbar-links">
         <a class="btn-ghost" href="https://github.com/Coyote-git/carrierwave" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
-        <a class="btn-ghost hide-sm" href="https://git.coyotes.cloud/coyotes/carrierwave" target="_blank" rel="noopener noreferrer">Forgejo ↗</a>
+        <a class="btn-ghost hide-sm" href="https://glama.ai/mcp/servers/Coyote-git/carrierwave" target="_blank" rel="noopener noreferrer">Glama ↗</a>
       </div>
     </div>
     <div class="scroll-track" aria-hidden="true"><div id="scroll-progress"></div></div>
   </header>
 
   <main id="top">
-    <!-- ================= HERO (FULL-BLEED BAYER 8x8 BACKDROP) ================= -->
+    <!-- ================= HERO (PLAIN-ENGLISH VALUE FIRST) ================= -->
     <section class="hero">
       <canvas id="hero-dither" width="320" height="180" aria-hidden="true"></canvas>
       <div class="hero-scrim" aria-hidden="true"></div>
@@ -50,63 +50,234 @@
         <div class="hero-copy">
           <div class="eyebrow">
             <span class="pulse-dot" aria-hidden="true"></span>
-            <span>CARRIER · SIGNAL · PROJECTION · NODE 22 · ZERO RUNTIME DEPS · MIT</span>
+            <span>LOCAL MEMORY FOR CLAUDE, CURSOR, HERMES &amp; OPENCLAW · FREE &amp; MIT</span>
           </div>
           <h1 class="hero-title">
-            Carry the <span class="accent">signal.</span><br>
-            <span class="muted-title">Project what matters.</span>
+            Stop re-explaining<br>
+            <span class="accent">yourself to AI.</span>
           </h1>
           <p class="hero-lead">
-            Chat history is raw noise. CarrierWave separates agent memory into four plain-Markdown layers
-            plus a rebuildable SQLite FTS5 index — compiling a budgeted, high-signal projection for every channel
-            over CLI or built-in stdio MCP.
+            Every new AI chat starts from scratch — and dumping everything into one giant
+            <code>MEMORY.md</code> turns into a stale junk drawer. CarrierWave splits your work and
+            life into separate <strong>channels</strong> and compiles one clean, up-to-date Markdown
+            brief (a <strong>Projection</strong>) for each one.
           </p>
 
           <div class="hero-actions">
-            <a class="btn-primary" href="#install">Run 3-Second Demo</a>
-            <a class="btn-secondary" href="#inspector">Inspect Live Projection</a>
-          </div>
-
-          <div class="cmd-strip" aria-label="Quick install command">
-            <code>curl -fsSL https://raw.githubusercontent.com/Coyote-git/carrierwave/main/scripts/install.sh | bash</code>
-            <button type="button" class="copy-btn" data-copy="curl -fsSL https://raw.githubusercontent.com/Coyote-git/carrierwave/main/scripts/install.sh | bash">Copy</button>
+            <a class="btn-primary" href="#install">Get Started in 60s</a>
+            <a class="btn-secondary" href="#inspector">See a Live Projection ↓</a>
           </div>
         </div>
       </div>
 
-      <div class="wrap telemetry-strip" aria-label="Key metrics">
+      <div class="wrap telemetry-strip" aria-label="Core benefits">
         <div class="stat-cell primary-cell">
-          <div class="stat-label">LONGMEMEVAL_S · 470Q RAW</div>
-          <div class="stat-val accent">96.4% <span class="stat-sub">Hit@10</span></div>
-          <div class="stat-meta">99.1% Hit@20 · 0.86 MRR · 0/470 zero-hit</div>
+          <div class="stat-label">PER-CHANNEL PROJECTIONS</div>
+          <div class="stat-val accent">Always-On Briefs</div>
+          <div class="stat-meta">Active rules &amp; current decisions load before you ask — no guessing search terms.</div>
         </div>
         <div class="stat-cell">
-          <div class="stat-label">PROJECTION BUDGET</div>
-          <div class="stat-val">24,000 <span class="stat-sub">char cap</span></div>
-          <div class="stat-meta">Click-to-expand &gt;240c · Logarithmic eras</div>
+          <div class="stat-label">ISOLATED CHANNELS</div>
+          <div class="stat-val">Zero Cross-Bleed</div>
+          <div class="stat-meta">Keep Work, Side Projects, and Personal lanes strictly separated.</div>
         </div>
         <div class="stat-cell">
-          <div class="stat-label">NATIVE MCP SURFACE</div>
-          <div class="stat-val">14 <span class="stat-sub">tools</span></div>
-          <div class="stat-meta">Hermes · Claude Code · Codex · AGY · Cursor</div>
+          <div class="stat-label">PLAIN MARKDOWN</div>
+          <div class="stat-val">Readable in Obsidian</div>
+          <div class="stat-meta">No black-box database. Open any file anytime to see or edit what your AI knows.</div>
         </div>
         <div class="stat-cell">
-          <div class="stat-label">RUNTIME FOOTPRINT</div>
-          <div class="stat-val">0 <span class="stat-sub">npm deps</span></div>
-          <div class="stat-meta">Node 22 built-in node:sqlite + FTS5 · MIT</div>
+          <div class="stat-label">YOUR MACHINE</div>
+          <div class="stat-val">100% Local &amp; Free</div>
+          <div class="stat-meta">Runs on your computer with zero cloud lock-in or API keys. MIT license.</div>
         </div>
       </div>
     </section>
 
-    <!-- ================= 01 ARCHITECTURE ================= -->
-    <section class="sec reveal" id="architecture">
+    <!-- ================= 01 WHAT IT FIXES ================= -->
+    <section class="sec reveal" id="why">
       <div class="wrap">
         <div class="sec-head">
-          <div class="sec-num">01 · SIGNAL SPECTRUM</div>
-          <h2>Four layers. One coherent projection.</h2>
+          <div class="sec-num">01 · WHAT THIS FIXES</div>
+          <h2>Three memory problems every AI user hits.</h2>
           <p class="sec-sub">
-            The model owns judgment — deciding what changed and authoring atomic Signals. Deterministic code owns
-            bookkeeping: supersession links, budget metering, logarithmic era rollups, partition checks, and SQLite indexing.
+            Most memory tools either rely on raw search over old transcripts or pile notes into one flat file.
+            Both break down after a few weeks of real use.
+          </p>
+        </div>
+
+        <div class="problem-grid">
+          <article class="frame problem-card">
+            <div class="frame-head">
+              <span class="frame-tag">PROBLEM 01 · AMNESIA</span>
+            </div>
+            <div class="problem-body">
+              <h3>Starting from zero every chat</h3>
+              <p class="prob-before">
+                <strong>Without it:</strong> You keep re-explaining your tech stack, preferences, constraints,
+                and past decisions every time you open a fresh window.
+              </p>
+              <p class="prob-after">
+                <strong>With CarrierWave:</strong> Your AI checks a tiny directory at the start of a chat and
+                opens only the compiled 1-page brief for the topic you're working on.
+              </p>
+            </div>
+          </article>
+
+          <article class="frame problem-card">
+            <div class="frame-head">
+              <span class="frame-tag">PROBLEM 02 · JUNK DRAWER</span>
+            </div>
+            <div class="problem-body">
+              <h3>Stale rules in one giant file</h3>
+              <p class="prob-before">
+                <strong>Without it:</strong> A single <code>CLAUDE.md</code> or <code>MEMORY.md</code> grows
+                after every session, rules go stale, and your AI confidently follows outdated advice.
+              </p>
+              <p class="prob-after">
+                <strong>With CarrierWave:</strong> Each decision is its own small note. When you change your
+                mind, the old rule drops out of the brief automatically — and untouched decisions get flagged.
+              </p>
+            </div>
+          </article>
+
+          <article class="frame problem-card">
+            <div class="frame-head">
+              <span class="frame-tag">PROBLEM 03 · SEARCH BLIND SPOTS</span>
+            </div>
+            <div class="problem-body">
+              <h3>Search only finds words you name</h3>
+              <p class="prob-before">
+                <strong>Without it:</strong> Asking <em>"dinner ideas?"</em> or <em>"let's ship this Friday"</em>
+                won't trigger a search for your peanut allergy or Friday deploy freeze.
+              </p>
+              <p class="prob-after">
+                <strong>With CarrierWave:</strong> Standing rules for the active channel are already compiled
+                into your Projection before the AI even replies.
+              </p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 02 HOW YOU USE IT ================= -->
+    <section class="sec sec-alt reveal" id="how">
+      <div class="wrap">
+        <div class="sec-head">
+          <div class="sec-num">02 · HOW YOU USE IT</div>
+          <h2>Three steps. No maintenance chore.</h2>
+          <p class="sec-sub">
+            Set it up once in your favorite AI app, split your life or work into channels, and chat like normal.
+          </p>
+        </div>
+
+        <div class="steps-grid">
+          <div class="step-card">
+            <div class="step-num">01</div>
+            <h3>Connect to your AI app</h3>
+            <p>
+              Double-click the bundle in <strong>Claude Desktop</strong> (Mac or Windows), run a 1-line
+              install in <strong>Claude Code</strong>, or plug into <strong>Cursor, Gemini CLI, OpenCode,
+              Hermes, or OpenClaw</strong>.
+            </p>
+          </div>
+          <div class="step-card">
+            <div class="step-num">02</div>
+            <h3>Create channels by topic</h3>
+            <p>
+              Ask your AI: <em>"Interview me to set up my CarrierWave channels."</em> Give each project,
+              area of life, or family member its own channel — one clean folder, zero cross-bleed.
+            </p>
+          </div>
+          <div class="step-card">
+            <div class="step-num">03</div>
+            <h3>Chat normally &amp; audit anytime</h3>
+            <p>
+              Your AI opens the right channel's brief before answering and asks before locking new rules.
+              Open the folder in <strong>Obsidian</strong> anytime to see or edit the plain Markdown files yourself.
+            </p>
+          </div>
+        </div>
+
+        <div class="principles-grid">
+          <div class="p-card">
+            <div class="p-idx">PROJECTION RULE 01</div>
+            <h3>Automatic Supersession</h3>
+            <p>Switch from Postgres to SQLite on the same key and the old rule automatically drops out of your brief — zero manual hunting, full history kept on disk.</p>
+          </div>
+          <div class="p-card">
+            <div class="p-idx">PROJECTION RULE 02</div>
+            <h3>Click-to-Expand Details</h3>
+            <p>Long notes collapse to a crisp 1-line headline + file pointer (unless pinned), keeping every channel brief lean without ever deleting a word.</p>
+          </div>
+          <div class="p-card">
+            <div class="p-idx">PROJECTION RULE 03</div>
+            <h3>Compressed History &amp; Cold Logs</h3>
+            <p>Recent checkpoints stay inline while older months fold into compact eras, and big tables stay 1 line until your AI queries them on demand.</p>
+          </div>
+          <div class="p-card">
+            <div class="p-idx">PROJECTION RULE 04</div>
+            <h3>Human-Gated &amp; Linted</h3>
+            <p>New auto-captured rules wait in a Needs Review banner until you approve them, and a built-in checker flags duplicates, leaks, and 90-day stale decisions.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 03 LIVE PROJECTION INSPECTOR ================= -->
+    <section class="sec reveal" id="inspector">
+      <div class="wrap">
+        <div class="sec-head">
+          <div class="sec-num">03 · SEE IT LIVE</div>
+          <h2>What a real channel Projection looks like.</h2>
+          <p class="sec-sub">
+            Switch channels on the left to see the exact plain Markdown your AI reads (and you can open in Obsidian).
+            Click the orange <code>→ signals/...</code> button inside <code>acme-app</code> to test click-to-expand live.
+          </p>
+        </div>
+
+        <div class="inspector-grid">
+          <div class="frame pane">
+            <div class="frame-head pane-head">
+              <span class="frame-tag">YOUR VAULT · PLAIN MARKDOWN</span>
+              <div class="tab-bar" id="vault-tabs" role="tablist" aria-label="Sample vault files">
+                <button type="button" class="tab-btn" role="tab" data-vtab="dir" aria-selected="false">DIRECTORY.md</button>
+                <button type="button" class="tab-btn" role="tab" data-vtab="acme" aria-selected="true">acme-app</button>
+                <button type="button" class="tab-btn" role="tab" data-vtab="health" aria-selected="false">alex-health</button>
+                <button type="button" class="tab-btn" role="tab" data-vtab="self" aria-selected="false">agent-self</button>
+              </div>
+            </div>
+            <div class="pane-path" id="vault-path">~/Documents/CarrierWave/channels/acme-app/projection.md</div>
+            <div class="pane-body" id="vault-viewer"></div>
+          </div>
+
+          <div class="frame pane">
+            <div class="frame-head pane-head">
+              <span class="frame-tag">ON-DEMAND TOOLS · WHEN NEEDED</span>
+              <div class="tab-bar" id="tool-tabs" role="tablist" aria-label="Sample tool outputs">
+                <button type="button" class="tab-btn" role="tab" data-ttab="check" aria-selected="true">health check</button>
+                <button type="button" class="tab-btn" role="tab" data-ttab="qlog" aria-selected="false">table math</button>
+                <button type="button" class="tab-btn" role="tab" data-ttab="search" aria-selected="false">deep search</button>
+                <button type="button" class="tab-btn" role="tab" data-ttab="dream" aria-selected="false">dream scan</button>
+              </div>
+            </div>
+            <div class="pane-path" id="tool-cmd">$ carrier check</div>
+            <pre class="pane-code" id="tool-viewer"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 04 UNDER THE HOOD (FOR BUILDERS) ================= -->
+    <section class="sec sec-alt reveal" id="architecture">
+      <div class="wrap">
+        <div class="sec-head">
+          <div class="sec-num">04 · UNDER THE HOOD (FOR BUILDERS)</div>
+          <h2>Four clean layers. Zero external dependencies.</h2>
+          <p class="sec-sub">
+            The AI decides <em>what</em> changed; deterministic Node 22 code handles compilation, budget limits,
+            supersession links, partition isolation, and the rebuildable SQLite index underneath. Click any layer to inspect.
           </p>
         </div>
 
@@ -116,10 +287,10 @@
               <div class="layer-badge">L3</div>
               <div class="layer-body">
                 <div class="layer-top">
-                  <span class="layer-title">Projections</span>
+                  <span class="layer-title">Per-Channel Projections</span>
                   <span class="layer-pill hot">Hot · Compiled</span>
                 </div>
-                <p><code>DIRECTORY.md</code> (~500 tokens) + per-channel <code>projection.md</code> with live char budget meter, Needs Review banner, click-to-expand signals, and log tails.</p>
+                <p><code>DIRECTORY.md</code> (~500 tokens) + one auto-compiled <code>projection.md</code> per channel (24k char budget, click-to-expand signals, compressed eras).</p>
               </div>
               <span class="layer-arrow" aria-hidden="true">→</span>
             </button>
@@ -132,16 +303,16 @@
               <div class="layer-badge">L2</div>
               <div class="layer-body">
                 <div class="layer-top">
-                  <span class="layer-title">Signals &amp; Checkpoints</span>
-                  <span class="layer-pill">Atomic · Versioned</span>
+                  <span class="layer-title">Atomic Signals &amp; Checkpoints</span>
+                  <span class="layer-pill">Versioned · Auditable</span>
                 </div>
-                <p>Typed Markdown atoms (<code>fact | decision | hypothesis | constraint</code>) with <code>supersedes</code>, <code>effectiveDate</code>, <code>reviewBy</code>, plus checkpoints rolled into logarithmic eras.</p>
+                <p>Individual Markdown notes (<code>fact | decision | hypothesis | constraint</code>) with automatic supersession, <code>effectiveDate</code>, and <code>reviewBy</code> dates.</p>
               </div>
               <span class="layer-arrow" aria-hidden="true">→</span>
             </button>
 
             <div class="flow-connector" aria-hidden="true">
-              <span>↑ links provenance &amp; tail rows</span>
+              <span>↑ provenance pointers &amp; tail rows</span>
             </div>
 
             <button type="button" class="layer-node" role="tab" data-layer="l1" aria-selected="false">
@@ -149,15 +320,15 @@
               <div class="layer-body">
                 <div class="layer-top">
                   <span class="layer-title">Append-Only Logs</span>
-                  <span class="layer-pill">Structured · SQL</span>
+                  <span class="layer-pill">Markdown Tables · SQL</span>
                 </div>
-                <p>Cross-day Markdown tables (<code>perf-runs.md</code>, <code>workout-sets.md</code>, <code>labs.md</code>) parsed into typed SQLite <code>log_rows</code>. Set <code>projectRows: 0</code> for zero-token cold tables.</p>
+                <p>Cross-day Markdown tables (metrics, workouts, labs, runs) indexed into SQLite <code>log_rows</code>. Set <code>projectRows: 0</code> to keep heavy tables cold.</p>
               </div>
               <span class="layer-arrow" aria-hidden="true">→</span>
             </button>
 
             <div class="flow-connector" aria-hidden="true">
-              <span>↑ watermark ingest &amp; stage-1 dream scan</span>
+              <span>↑ optional raw archive ingest</span>
             </div>
 
             <button type="button" class="layer-node" role="tab" data-layer="l0" aria-selected="false">
@@ -165,9 +336,9 @@
               <div class="layer-body">
                 <div class="layer-top">
                   <span class="layer-title">Immutable Archive</span>
-                  <span class="layer-pill cold">Cold · Crash-Safe</span>
+                  <span class="layer-pill cold">Cold · Rebuildable FTS5</span>
                 </div>
-                <p>Append-only raw JSONL transcripts outside Obsidian Sync (<code>~/CarrierWaveRaw/&lt;host&gt;/&lt;source&gt;/</code>) backing a 100% rebuildable SQLite FTS5 + date-range index.</p>
+                <p>Raw JSONL transcripts outside Obsidian Sync feeding a 100% rebuildable Node 22 <code>node:sqlite</code> FTS5 index for cold date-range recall.</p>
               </div>
               <span class="layer-arrow" aria-hidden="true">→</span>
             </button>
@@ -188,271 +359,101 @@
           </aside>
         </div>
 
-        <div class="principles-grid">
-          <div class="p-card">
-            <div class="p-idx">01 · FOCUS</div>
-            <h3>Click-to-Expand Signals</h3>
-            <p>Signals over 240 chars (unless <code>pin: true</code>) collapse to a 1-line headline + <code>→ signals/&lt;id&gt;.md</code>. Context stays crisp without deleting a word.</p>
-          </div>
-          <div class="p-card">
-            <div class="p-idx">02 · HORIZON</div>
-            <h3>Logarithmic Checkpoint Eras</h3>
-            <p>The 4 newest checkpoints project verbatim. Older months fold into power-of-two era buckets with exact <code>→ expand: checkpoints/...</code> file pointers.</p>
-          </div>
-          <div class="p-card">
-            <div class="p-idx">03 · ISOLATION</div>
-            <h3>Hard Partition Channels</h3>
-            <p>Every person or project gets its own frequency. <code>CARRIER_ALLOWED_CHANNELS</code> and <code>CARRIER_WRITE_CHANNELS</code> enforce boundaries in MCP code.</p>
-          </div>
-          <div class="p-card">
-            <div class="p-idx">04 · EXTRACTION</div>
-            <h3>Zero-Token Dream Filter</h3>
-            <p><code>dream-scan.py</code> pre-filters new Archive lines for rules and directives with zero LLM calls, staging bounded ±2-turn windows as <code>provisional</code>.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ================= 02 LIVE INSPECTOR ================= -->
-    <section class="sec sec-alt reveal" id="inspector">
-      <div class="wrap">
-        <div class="sec-head">
-          <div class="sec-num">02 · LIVE PROJECTION CONSOLE</div>
-          <h2>Plain Markdown on disk. Structured queries on demand.</h2>
-          <p class="sec-sub">
-            Switch channels on the left to inspect compiled vault files; switch tools on the right to see live MCP output.
-            Click the <code>→ signals/...</code> pointer inside <code>acme-app</code> to expand it inline.
-          </p>
-        </div>
-
-        <div class="inspector-grid">
-          <div class="frame pane">
-            <div class="frame-head pane-head">
-              <span class="frame-tag">VAULT · MARKDOWN</span>
-              <div class="tab-bar" id="vault-tabs" role="tablist" aria-label="Sample vault files">
-                <button type="button" class="tab-btn" role="tab" data-vtab="dir" aria-selected="true">DIRECTORY.md</button>
-                <button type="button" class="tab-btn" role="tab" data-vtab="acme" aria-selected="false">acme-app</button>
-                <button type="button" class="tab-btn" role="tab" data-vtab="health" aria-selected="false">alex-health</button>
-                <button type="button" class="tab-btn" role="tab" data-vtab="self" aria-selected="false">agent-self</button>
-              </div>
-            </div>
-            <div class="pane-path" id="vault-path">~/Documents/CarrierWave/DIRECTORY.md</div>
-            <div class="pane-body" id="vault-viewer"></div>
-          </div>
-
-          <div class="frame pane">
-            <div class="frame-head pane-head">
-              <span class="frame-tag">MCP &amp; CLI · OUTPUT</span>
-              <div class="tab-bar" id="tool-tabs" role="tablist" aria-label="Sample tool outputs">
-                <button type="button" class="tab-btn" role="tab" data-ttab="qlog" aria-selected="true">query_log</button>
-                <button type="button" class="tab-btn" role="tab" data-ttab="search" aria-selected="false">search</button>
-                <button type="button" class="tab-btn" role="tab" data-ttab="check" aria-selected="false">check</button>
-                <button type="button" class="tab-btn" role="tab" data-ttab="dream" aria-selected="false">dream-scan</button>
-              </div>
-            </div>
-            <div class="pane-path" id="tool-cmd">$ carrier query-log acme-app perf-runs --group-by month --agg avg(p95_ms),max(p95_ms),count</div>
-            <pre class="pane-code" id="tool-viewer"></pre>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ================= 03 VS RAW SQL ================= -->
-    <section class="sec reveal" id="compare">
-      <div class="wrap">
-        <div class="sec-head">
-          <div class="sec-num">03 · SIGNAL VS. UNFILTERED NOISE</div>
-          <h2>Raw SQL finds what you ask for. Projections remember before you ask.</h2>
-          <p class="sec-sub">
-            Raw FTS5 over transcripts costs zero upfront tokens and excels at known-target lookup.
-            Projections solve everything search misses: ambient constraints, superseded truth, partition walls, and cold telemetry math.
-          </p>
-        </div>
-
-        <div class="compare-grid">
-          <div class="frame matrix-card">
+        <!-- Compact receipts & honest tradeoff -->
+        <div class="receipts-grid">
+          <div class="frame">
             <div class="frame-head">
-              <span class="frame-tag">MICRO-EVAL · npm run bench (25 CASES)</span>
-              <span class="status-chip">MEDIAN ~0.5 ms</span>
+              <span class="frame-tag">PROJECTIONS VS. RAW TRANSCRIPT SEARCH</span>
+              <span class="status-chip">npm run bench · 25 CASES</span>
             </div>
             <div class="matrix-wrap">
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th>CATEGORY (5 CASES EACH)</th>
+                    <th>REAL-WORLD FAILURE MODE</th>
                     <th class="num-col">RAW FTS5</th>
                     <th class="num-col">CARRIERWAVE</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
-                    <td>
-                      <strong>A. Ambient Constraints</strong>
-                      <span class="row-note">Allergy, deploy freeze, or rule absent from user prompt</span>
-                    </td>
+                    <td><strong>Ambient rules</strong> <span class="row-note">Constraint not named in prompt</span></td>
                     <td class="num-col dim-val">0 / 5</td>
                     <td class="num-col win-val">5 / 5</td>
                   </tr>
                   <tr>
-                    <td>
-                      <strong>B. Current Truth (Supersession)</strong>
-                      <span class="row-note">Old decision replaced; stale revision must not win</span>
-                    </td>
+                    <td><strong>Current truth</strong> <span class="row-note">Superseded decision stays dead</span></td>
                     <td class="num-col dim-val">0 / 5</td>
                     <td class="num-col win-val">5 / 5</td>
                   </tr>
                   <tr>
-                    <td>
-                      <strong>C. Hard Partition Isolation</strong>
-                      <span class="row-note">Zero cross-person or cross-project bleed</span>
-                    </td>
+                    <td><strong>Partition walls</strong> <span class="row-note">Zero bleed between people/projects</span></td>
                     <td class="num-col dim-val">0 / 5</td>
                     <td class="num-col win-val">5 / 5</td>
                   </tr>
                   <tr>
-                    <td>
-                      <strong>D. Cold SQL Math &amp; Bi-Temporal</strong>
-                      <span class="row-note">Aggregations over cold logs + effectiveDate filtering</span>
-                    </td>
+                    <td><strong>Cold table math</strong> <span class="row-note">SQL aggregations + effectiveDate</span></td>
                     <td class="num-col dim-val">0 / 5</td>
                     <td class="num-col win-val">5 / 5</td>
                   </tr>
                   <tr>
-                    <td>
-                      <strong>E. Verbatim Lookup (Parity)</strong>
-                      <span class="row-note">Known-target recall over raw Layer 0 transcripts</span>
-                    </td>
+                    <td><strong>Verbatim recall</strong> <span class="row-note">Raw Layer 0 lookup parity</span></td>
                     <td class="num-col ok-val">5 / 5</td>
                     <td class="num-col win-val">5 / 5</td>
                   </tr>
                 </tbody>
-                <tfoot>
-                  <tr>
-                    <td><strong>Total Score</strong></td>
-                    <td class="num-col dim-val"><strong>5 / 25</strong></td>
-                    <td class="num-col win-val"><strong>25 / 25</strong></td>
-                  </tr>
-                </tfoot>
               </table>
-            </div>
-            <div class="matrix-foot">
-              Reproduce locally in &lt;1 second: <code>npm run bench</code>
             </div>
           </div>
 
-          <aside class="frame tradeoff-card">
+          <div class="frame bench-compact">
             <div class="frame-head">
-              <span class="frame-tag">THE HONEST TRADEOFF</span>
-              <span class="status-chip">BOTH LAYERS INCLUDED</span>
-            </div>
-            <div class="tradeoff-body">
-              <div class="tradeoff-item">
-                <div class="t-k">WHAT RAW FTS5 DOES WELL</div>
-                <p>Zero upfront context tokens, zero grooming, instant keyword recall over raw transcripts. CarrierWave keeps this intact underneath at Layer 0.</p>
-              </div>
-              <div class="tradeoff-item">
-                <div class="t-k">WHAT PROJECTIONS COST</div>
-                <p><strong>~600–5,000 tokens</strong> of pre-loaded <code>projection.md</code> context per open channel plus light periodic review assisted by <code>carrier check</code> and optional dreaming.</p>
-              </div>
-              <div class="tradeoff-item">
-                <div class="t-k">WHAT YOU GET BACK</div>
-                <p>Ambient rules surface before you name them, superseded decisions never resurface as truth, household partitions stay airtight, and every byte remains human-editable Markdown in Obsidian.</p>
-              </div>
-            </div>
-          </aside>
-        </div>
-      </div>
-    </section>
-
-    <!-- ================= 04 BENCHMARKS ================= -->
-    <section class="sec sec-alt reveal" id="benchmarks">
-      <div class="wrap">
-        <div class="sec-head">
-          <div class="sec-num">04 · PUBLIC RECALL BENCHMARK</div>
-          <h2>LongMemEval_S: 470 raw queries, zero LLM calls.</h2>
-          <p class="sec-sub">
-            Tests CarrierWave's <strong>Layer 0 Archive + SQLite FTS5 alone</strong> against all 470 answerable
-            questions of <code>xiaowu0162/longmemeval-cleaned</code> (<code>LongMemEval_S</code>). Every raw question
-            runs unmodified — zero keyword rewriting, zero embeddings, zero LLM calls — completing in 72.7 seconds on Apple Silicon.
-          </p>
-        </div>
-
-        <div class="bench-layout">
-          <div class="frame bench-chart-card">
-            <div class="frame-head">
-              <span class="frame-tag">LAYER 0 RETRIEVAL RECALL</span>
+              <span class="frame-tag">COLD RETRIEVAL RECEIPTS &amp; HONEST TRADEOFF</span>
               <div class="seg-group" id="bench-metric" role="group" aria-label="Benchmark metric">
                 <button type="button" class="seg-btn" data-metric="hit5" aria-pressed="false">Hit@5</button>
                 <button type="button" class="seg-btn" data-metric="hit10" aria-pressed="true">Hit@10</button>
                 <button type="button" class="seg-btn" data-metric="hit20" aria-pressed="false">Hit@20</button>
-                <button type="button" class="seg-btn" data-metric="all10" aria-pressed="false">All@10</button>
               </div>
             </div>
-            <div class="bars" id="bench-bars"></div>
-            <div class="bench-summary-row">
-              <div><span class="k">HIT@5</span><strong>93.6%</strong></div>
-              <div><span class="k">HIT@10</span><strong class="accent">96.4%</strong></div>
-              <div><span class="k">HIT@20</span><strong>99.1%</strong></div>
-              <div><span class="k">MRR</span><strong>0.86</strong></div>
-              <div><span class="k">ZERO-HIT</span><strong>0 / 470</strong></div>
+            <div class="bars compact-bars" id="bench-bars"></div>
+            <div class="tradeoff-note">
+              <strong>Honest tradeoff:</strong> opening a channel's <code>projection.md</code> uses ~600–5,000 tokens and light review (assisted by <code>carrier check</code>). Underneath, cold Layer 0 FTS5 still hits <strong>96.4% Hit@10 / 99.1% Hit@20</strong> (0.86 MRR) across all 470 unmodified <code>LongMemEval_S</code> questions with zero embeddings — notice <code>single-session-preference</code> is the weakest search-only category (76.7%), which is exactly why Projections exist.
             </div>
           </div>
-
-          <aside class="frame bench-notes">
-            <div class="frame-head">
-              <span class="frame-tag">SCOPE &amp; INTERPRETATION</span>
-            </div>
-            <div class="notes-body">
-              <div class="note-block">
-                <h4>What this measures</h4>
-                <p>Cold Layer 0 session retrieval recall — not end-to-end LLM-judged QA accuracy. Compiled <code>projection.md</code>, locked Signals, and Layer 1 SQL tables are completely off here.</p>
-              </div>
-              <div class="note-block highlight-box">
-                <h4>Why <code>single-session-preference</code> is 76.7%</h4>
-                <p>Lexical search cannot match a preference the prompt never names. Asking <em>"what should I eat?"</em> won't hit a peanut allergy note unless standing constraints are pre-loaded into <code>projection.md</code>.</p>
-              </div>
-              <div class="note-block">
-                <h4>Tiered FTS5 ranking</h4>
-                <p>Pass 1 runs strict <code>AND</code> over cleaned tokens; Pass 2 backfills via BM25 <code>OR</code> boosted by distinct matched query-term coverage so multi-session questions recover all target threads.</p>
-              </div>
-              <div class="note-cmd">
-                <code>node --no-warnings benchmarks/longmemeval.mjs --limit 500</code>
-              </div>
-            </div>
-          </aside>
         </div>
       </div>
     </section>
 
-    <!-- ================= 05 INSTALL ================= -->
+    <!-- ================= 05 GET STARTED ================= -->
     <section class="sec reveal" id="install">
       <div class="wrap">
         <div class="sec-head">
-          <div class="sec-num">05 · CONNECT</div>
-          <h2>Run the sandbox in 3 seconds. Wire MCP in 60.</h2>
+          <div class="sec-num">05 · GET STARTED</div>
+          <h2>Install in 60 seconds. Free, local, MIT.</h2>
           <p class="sec-sub">
-            Local-first on macOS and Linux with Node 22+. No vector server, no Docker stack, no hosted lock-in — just plain Markdown files you can inspect in Obsidian.
+            Pick your app below. Everything stays as plain Markdown files on your own machine — zero cloud account, zero subscription, zero runtime dependencies.
           </p>
         </div>
 
         <div class="frame install-frame">
           <div class="frame-head pane-head">
             <div class="tab-bar" id="install-tabs" role="tablist" aria-label="Install options">
-              <button type="button" class="tab-btn" role="tab" data-itab="demo" aria-selected="true">Sandbox Demo</button>
-              <button type="button" class="tab-btn" role="tab" data-itab="one" aria-selected="false">1-Line Install</button>
-              <button type="button" class="tab-btn" role="tab" data-itab="mcp" aria-selected="false">Claude / AGY / Cursor</button>
-              <button type="button" class="tab-btn" role="tab" data-itab="hermes" aria-selected="false">Hermes (Scoped)</button>
+              <button type="button" class="tab-btn" role="tab" data-itab="desktop" aria-selected="true">Claude Desktop (Mac/Win)</button>
+              <button type="button" class="tab-btn" role="tab" data-itab="plugin" aria-selected="false">Claude Code</button>
+              <button type="button" class="tab-btn" role="tab" data-itab="demo" aria-selected="false">3-Second Demo</button>
+              <button type="button" class="tab-btn" role="tab" data-itab="mcp" aria-selected="false">Cursor / Gemini / OpenCode</button>
+              <button type="button" class="tab-btn" role="tab" data-itab="hermes" aria-selected="false">Hermes / OpenClaw</button>
             </div>
-            <button type="button" class="copy-btn" id="install-copy">Copy Snippet</button>
+            <button type="button" class="copy-btn" id="install-copy">Copy</button>
           </div>
           <pre class="install-code" id="install-code"></pre>
         </div>
 
         <div class="onboard-banner">
-          <div class="onboard-tag">AGENT-GUIDED ONBOARDING</div>
+          <div class="onboard-tag">FIRST CHAT PROMPT</div>
           <p>
-            Once the MCP server and <code>skills/carrierwave/SKILL.md</code> are loaded, ask your agent:
-            <strong>"Set up my CarrierWave vault — interview me to design my profile, domains, channels, partitions, and routing config."</strong>
+            Once connected, start a fresh chat and say:
+            <strong>"Set up my CarrierWave vault — interview me to design my profile, channels, and partitions."</strong>
           </p>
         </div>
       </div>
@@ -464,10 +465,11 @@
       <div class="footer-brand">
         <span class="brand-name">CarrierWave</span>
         <span class="footer-sep">·</span>
-        <span>MIT License · Node 22 · Local-First Markdown + SQLite FTS5</span>
+        <span>MIT License · Local-First Markdown + Node 22 SQLite MCP</span>
       </div>
       <div class="footer-links">
         <a href="https://github.com/Coyote-git/carrierwave" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://glama.ai/mcp/servers/Coyote-git/carrierwave" target="_blank" rel="noopener noreferrer">Glama</a>
         <a href="https://git.coyotes.cloud/coyotes/carrierwave" target="_blank" rel="noopener noreferrer">Forgejo</a>
         <a href="https://coyotes.cloud">coyotes.cloud</a>
       </div>

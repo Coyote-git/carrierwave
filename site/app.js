@@ -823,7 +823,7 @@ Matched: 3 candidate windows (±2 turns, max ±12)
         const b = e.target.closest('[data-ttab]');
         if (b) showTool(b.dataset.ttab);
       });
-      showTool('qlog');
+      showTool('check');
     }
   }
 
@@ -885,23 +885,29 @@ Matched: 3 candidate windows (±2 turns, max ±12)
      07 · INSTALL SNIPPETS + CLIPBOARD COPY
      ===================================================================== */
   const INSTALL_SNIPPETS = {
-    demo: `# Requires Node.js 22+ (zero runtime npm dependencies)
+    desktop: `1. Download the 1-click bundle (macOS & Windows, requires Node 22+):
+   https://github.com/Coyote-git/carrierwave/releases/latest/download/carrierwave.mcpb
+
+2. Double-click carrierwave.mcpb (or drag into Claude Desktop -> Settings -> Extensions),
+   pick your local folder (default: ~/Documents/CarrierWave), and toggle it ON.
+
+3. Paste once into Claude Desktop -> Settings -> Profile -> Personal Preferences:
+   "I use CarrierWave (MCP) as my persistent memory across chats.
+    At the start of a substantive chat, call carrier_directory, then carrier_open
+    on the relevant channel. Lock durable decisions with carrier_lock."`,
+
+    plugin: `# Claude Code — 1-step plugin install (wires MCP server + SKILL.md together)
+/plugin install carrierwave --marketplace Coyote-git/carrierwave`,
+
+    demo: `# Try in 3 seconds without touching your files (Node 22+, zero runtime deps)
 git clone https://github.com/Coyote-git/carrierwave.git
 cd carrierwave
 npm install && npm run build
 
-npm run demo    # isolated /tmp sandbox vault: open, check, query-log, search
-npm run bench   # 25-case deterministic eval: Raw FTS5 (5/25) vs CarrierWave (25/25)`,
+npm run demo    # spins up an isolated /tmp vault: open, check, query-log, search
+npm run bench   # 25-case eval: Raw FTS5 (5/25) vs CarrierWave (25/25)`,
 
-    one: `# One-line global install (macOS / Linux, requires Node 22+)
-curl -fsSL https://raw.githubusercontent.com/Coyote-git/carrierwave/main/scripts/install.sh | bash
-
-# Then initialize your Markdown vault at ~/Documents/CarrierWave
-carrier init
-carrier channel-new --title "Acme App" --domain projects --partition acme-app
-carrier open acme-app`,
-
-    mcp: `// Claude Code / Antigravity / Cursor — stdio JSON-RPC 2.0 MCP
+    mcp: `// Cursor / Gemini CLI (~/.gemini/settings.json) / Antigravity / Claude Code
 {
   "mcpServers": {
     "carrierwave": {
@@ -911,7 +917,7 @@ carrier open acme-app`,
   }
 }`,
 
-    hermes: `# Hermes / multi-user profile — code-enforced partition scoping
+    hermes: `# Hermes / OpenClaw — scoped multi-user MCP config (or use plugins/hermes-memory/carrierwave)
 mcp_servers:
   carrierwave:
     command: /opt/homebrew/bin/node
@@ -956,7 +962,7 @@ mcp_servers:
     const tabs = document.getElementById('install-tabs');
     const code = document.getElementById('install-code');
     const copyBtn = document.getElementById('install-copy');
-    let currentKey = 'demo';
+    let currentKey = 'desktop';
 
     function show(key) {
       if (!INSTALL_SNIPPETS[key]) return;
@@ -972,7 +978,7 @@ mcp_servers:
         const b = e.target.closest('[data-itab]');
         if (b) show(b.dataset.itab);
       });
-      show('demo');
+      show('desktop');
     }
 
     if (copyBtn) {

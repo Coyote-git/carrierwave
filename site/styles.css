@@ -471,10 +471,10 @@ code, pre {
 }
 
 .stat-val {
-  font-size: 28px;
+  font-size: 20px;
   font-weight: 600;
-  letter-spacing: -0.025em;
-  line-height: 1.1;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
   color: var(--white);
   margin-bottom: 6px;
 }
@@ -551,6 +551,130 @@ code, pre {
   border-radius: 5px;
   padding: 1px 6px;
   font-size: 13px;
+}
+
+/* ================= 01 & 02 PLAIN-ENGLISH PROBLEM / STEPS ================= */
+.problem-grid,
+.steps-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.problem-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.problem-body {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+}
+
+.problem-body h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--white);
+}
+
+.prob-before,
+.prob-after {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--ink-soft);
+}
+
+.prob-before strong {
+  color: var(--dim);
+}
+
+.prob-after {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+}
+
+.prob-after strong {
+  color: var(--nge-hot);
+}
+
+.step-card {
+  background: var(--panel);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 22px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.step-num {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--nge-soft);
+  border: 1px solid var(--nge-line);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--nge-hot);
+  margin-bottom: 14px;
+}
+
+.step-card h3 {
+  margin: 0 0 8px;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--white);
+}
+
+.step-card p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
+.step-card strong {
+  color: var(--white);
+}
+
+.receipts-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  margin-top: 26px;
+  align-items: stretch;
+}
+
+.bench-compact {
+  display: flex;
+  flex-direction: column;
+}
+
+.compact-bars {
+  padding: 16px 18px;
+  gap: 10px;
+}
+
+.tradeoff-note {
+  padding: 14px 18px 18px;
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--ink-soft);
+  margin-top: auto;
+}
+
+.tradeoff-note strong,
+.tradeoff-note code {
+  color: var(--white);
 }
 
 /* ================= 01 ARCHITECTURE ================= */
@@ -1383,7 +1507,10 @@ code, pre {
   .arch-grid,
   .inspector-grid,
   .compare-grid,
-  .bench-layout {
+  .bench-layout,
+  .problem-grid,
+  .steps-grid,
+  .receipts-grid {
     grid-template-columns: 1fr;
   }
   .telemetry-strip,
