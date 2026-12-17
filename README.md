@@ -284,6 +284,10 @@ mcp_servers:
 
 When scoped, the server filters `carrier_directory` and `carrier_search` to allowed channels/partitions, hard-rejects writes outside `CARRIER_WRITE_CHANNELS`, and disables `carrier_channel_new`, `carrier_doctor`, and `carrier_ingest`.
 
+### Native Hermes Memory Provider Plugin
+
+For auto-injected Tier 0 `DIRECTORY.md` boot context, background prefetch, real-time `sync_turn` Layer 0 archiving, and pre-compaction guardrails inside Hermes Agent (`memory.provider: carrierwave`), symlink [`plugins/hermes-memory/carrierwave`](./plugins/hermes-memory/carrierwave/README.md) into `~/.hermes/plugins/carrierwave`.
+
 See [`skills/carrierwave/SKILL.md`](./skills/carrierwave/SKILL.md) for the portable agent instruction skill.
 
 ---
