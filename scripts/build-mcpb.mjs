@@ -65,7 +65,7 @@ const manifest = {
   icon: "icon.png",
   keywords: ["memory", "obsidian", "markdown", "sqlite", "fts5", "mcp", "projections"],
   compatibility: {
-    platforms: ["darwin", "linux"],
+    platforms: ["darwin", "linux", "win32"],
     runtimes: {
       node: ">=22.0.0",
     },

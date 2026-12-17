@@ -17,7 +17,8 @@ export const REPO_ROOT = path.resolve(__dirname, "..", "..");
 function envFirst(...names: string[]): string | undefined {
   for (const n of names) {
     const v = process.env[n]?.trim();
-    if (v) return v;
+    // Ignore unexpanded MCPB/template placeholders like "${user_config.vault_path}"
+    if (v && !/^\$\{[^}]+\}$/.test(v)) return v;
   }
   return undefined;
 }
