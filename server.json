@@ -1,0 +1,22 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Coyote-git/carrierwave",
+  "title": "CarrierWave",
+  "description": "Files-first agent memory: per-channel Markdown projections, lossless logs & Node 22 SQLite MCP",
+  "websiteUrl": "https://carrierwave.coyotes.cloud",
+  "version": "3.1.0",
+  "repository": {
+    "url": "https://github.com/Coyote-git/carrierwave",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "mcpb",
+      "identifier": "https://github.com/Coyote-git/carrierwave/releases/download/v3.1.0/carrierwave.mcpb",
+      "fileSha256": "e278d0a4de80ad30c14fd09697bf32d064bcf45f818d8d111e8887e98a436ddc",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}
