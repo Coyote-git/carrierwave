@@ -4,7 +4,9 @@
 
 Chat is not the system of record. CarrierWave splits memory into four clean layers over plain Obsidian-compatible Markdown and a zero-dependency local SQLite FTS5 index, usable from any harness via CLI (`carrier`) or built-in stdio MCP (`carrier_*` — Hermes, Claude Code, Codex, Antigravity CLI, Cursor, or custom agents).
 
-> **Interactive Overview:** [carrierwave.coyotes.cloud](https://carrierwave.coyotes.cloud) · **MIT Licensed** — free for personal and commercial use. See [LICENSE](./LICENSE).
+> **Interactive Overview:** [carrierwave.coyotes.cloud](https://carrierwave.coyotes.cloud) · **Glama MCP Listing:** [glama.ai/mcp/servers/Coyote-git/carrierwave](https://glama.ai/mcp/servers/Coyote-git/carrierwave) · **MIT Licensed** — free for personal and commercial use. See [LICENSE](./LICENSE).
+
+[![CarrierWave MCP server](https://glama.ai/mcp/servers/Coyote-git/carrierwave/badges/score.svg)](https://glama.ai/mcp/servers/Coyote-git/carrierwave)
 
 ![CarrierWave split view: Obsidian compiled projection.md on the left and derived SQLite MCP queries on the right](./docs/preview.svg)
 
@@ -236,13 +238,31 @@ node --no-warnings server/dist/cli.js mcp
 
 Exposes 14 native tools: `carrier_directory`, `carrier_open`, `carrier_search`, `carrier_query_log`, `carrier_log`, `carrier_capture`, `carrier_lock`, `carrier_close`, `carrier_reject`, `carrier_check`, `carrier_align`, `carrier_channel_new`, `carrier_doctor`, and `carrier_ingest`.
 
+### Claude Desktop App (macOS & Windows — 1-Click `.mcpb` Bundle)
+
+1. Download [`carrierwave.mcpb`](https://github.com/Coyote-git/carrierwave/releases/latest/download/carrierwave.mcpb) from the latest GitHub Release (requires Node.js 22+).
+2. Double-click `carrierwave.mcpb` (or drag it into **Claude Desktop → Settings → Extensions**), pick your local vault folder (default: `~/Documents/CarrierWave`), and turn the extension **ON**.
+3. Because Claude Desktop does not auto-load `SKILL.md`, paste this once into **Settings → Profile → Personal Preferences** so Claude checks your vault automatically:
+
+```text
+I use CarrierWave (MCP) as my persistent memory across chats.
+At the start of a substantive conversation, call `carrier_directory`, then `carrier_open` on the relevant channel (never mix unrelated channels/partitions).
+When a signal is collapsed (`→ signals/<id>.md`), read it if relevant.
+When I confirm a durable fact, preference, or decision, save it with `carrier_lock`; use `carrier_log` for recurring tables and `carrier_search` / `carrier_query_log` to look up history.
+If `carrier_directory` is empty, walk me through setting up my first channels.
+```
+
+> **Desktop vs. CLI note:** In Claude Desktop, Layers 1–3 (`DIRECTORY.md`, per-channel `projection.md`, Signals, Logs + SQL math, Checkpoints, and `carrier_search` across them) work natively. Automated Layer 0 raw transcript sweeping (`carrier ingest`) applies to local-transcript harnesses (Claude Code, Hermes, Antigravity CLI) since Claude Desktop stores raw chats remotely. Web and mobile apps (e.g. `claude.ai`, Gemini web/mobile) do not run local stdio MCP servers.
+
 ### Claude Code Plugin (1-Step Install: MCP + Skill)
 
 ```text
 /plugin install carrierwave --marketplace Coyote-git/carrierwave
 ```
 
-### Claude Code / Antigravity / Cursor (JSON `mcpServers`)
+### Claude Code / Gemini CLI / Antigravity / Cursor (JSON `mcpServers`)
+
+Works in Claude Code, **Gemini CLI** (`~/.gemini/settings.json`), Antigravity CLI, Cursor, and Claude Desktop (`claude_desktop_config.json`):
 
 ```json
 {
@@ -289,6 +309,10 @@ When scoped, the server filters `carrier_directory` and `carrier_search` to allo
 For auto-injected Tier 0 `DIRECTORY.md` boot context, background prefetch, real-time `sync_turn` Layer 0 archiving, and pre-compaction guardrails inside Hermes Agent (`memory.provider: carrierwave`), symlink [`plugins/hermes-memory/carrierwave`](./plugins/hermes-memory/carrierwave/README.md) into `~/.hermes/plugins/carrierwave`.
 
 See [`skills/carrierwave/SKILL.md`](./skills/carrierwave/SKILL.md) for the portable agent instruction skill.
+
+### Browse & Inspect on Glama
+
+CarrierWave is listed on [Glama MCP Servers](https://glama.ai/mcp/servers/Coyote-git/carrierwave), where you can browse all 14 tool schemas, check the server quality score, or test the server using [MCP Inspector](https://glama.ai/mcp/inspector) before installing locally.
 
 ---
 
