@@ -696,10 +696,10 @@ source: archive://laptop/claude/2026-11-22.jsonl#L412
   }
 
   const VAULT_TABS = {
-    dir: { path: '~/Documents/CarrierWave/DIRECTORY.md', render: buildDirectoryView },
-    acme: { path: '~/Documents/CarrierWave/channels/acme-app/projection.md', render: buildAcmeView },
-    health: { path: '~/Documents/CarrierWave/channels/alex-health/projection.md', render: buildHealthView },
-    self: { path: '~/Documents/CarrierWave/channels/agent-self/projection.md', render: buildSelfView },
+    dir: { path: '~/CarrierWave/DIRECTORY.md', render: buildDirectoryView },
+    acme: { path: '~/CarrierWave/channels/acme-app/projection.md', render: buildAcmeView },
+    health: { path: '~/CarrierWave/channels/alex-health/projection.md', render: buildHealthView },
+    self: { path: '~/CarrierWave/channels/agent-self/projection.md', render: buildSelfView },
   };
 
   const TOOL_TABS = {
@@ -889,7 +889,8 @@ Matched: 3 candidate windows (±2 turns, max ±12)
    https://github.com/Coyote-git/carrierwave/releases/latest/download/carrierwave.mcpb
 
 2. Double-click carrierwave.mcpb (or drag into Claude Desktop -> Settings -> Extensions),
-   pick your local folder (default: ~/Documents/CarrierWave), and toggle it ON.
+   pick your local folder (recommended: ~/CarrierWave — on macOS, avoid ~/Documents,
+   ~/Desktop, and ~/Downloads so macOS TCC updates never block access), and toggle ON.
 
 3. Paste once into Claude Desktop -> Settings -> Profile -> Personal Preferences:
    "I use CarrierWave (MCP) as my persistent memory across chats.

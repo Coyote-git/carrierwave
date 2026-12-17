@@ -17,6 +17,7 @@ import {
   getArchiveRoot,
   getIndexPath,
   loadConfig,
+  probePathAccess,
   slugify,
 } from "./paths.js";
 import { checkVault } from "./check.js";
@@ -672,9 +673,27 @@ export async function runIngest(opts: {
 
 export async function runDoctor() {
   const cfg = loadConfig();
+  const archivePath = getArchiveRoot();
+  const indexPath = getIndexPath();
+
+  // Active read+write probes FIRST so EPERM/TCC lockouts fail loud cleanly instead of crashing doctor
+  const accessProbes = [
+    probePathAccess("vault", cfg.vaultPath, "dir"),
+    probePathAccess("archive", archivePath, "dir"),
+    probePathAccess("index", indexPath, "file"),
+  ];
+  const blockedAccess = accessProbes.filter((p) => !p.ok);
+  const accessWarnings = accessProbes
+    .filter((p) => p.ok && p.hint)
+    .map((p) => p.hint!);
+  const accessOk = blockedAccess.length === 0;
+  const vaultAccessible = accessProbes[0]!.ok;
+
   const state = await loadIngestState();
-  const vaultCheck = await checkVault();
-  const channels = await listChannels({ includeArchived: false });
+  const vaultCheck = vaultAccessible
+    ? await checkVault()
+    : { ok: false, errorCount: 1, warnCount: 0, infoCount: 0, diagnostics: [] };
+  const channels = vaultAccessible ? await listChannels({ includeArchived: false }) : [];
 
   // Collect all checkpoint sourceRefs to spot uncaptured substantive archive sessions
   const checkpointRefs = new Set<string>();
@@ -708,7 +727,6 @@ export async function runDoctor() {
   }
 
   // Check index existence & age
-  const indexPath = getIndexPath();
   let indexExists = false;
   let indexMtime: string | null = null;
   if (fsSync.existsSync(indexPath)) {
@@ -746,11 +764,22 @@ export async function runDoctor() {
   unknottedSessions.sort((a, b) => b.lastTs.localeCompare(a.lastTs));
 
   return {
-    ok: vaultCheck.ok && hermesLag === 0,
+    ok: accessOk && vaultCheck.ok && hermesLag === 0,
     host: cfg.host,
     vaultPath: cfg.vaultPath,
-    archivePath: getArchiveRoot(),
-    archiveExists: fsSync.existsSync(getArchiveRoot()),
+    archivePath,
+    archiveExists: fsSync.existsSync(archivePath),
+    access: {
+      ok: accessOk,
+      blocked: blockedAccess.map((p) => ({
+        label: p.label,
+        path: p.path,
+        code: p.code,
+        hint: p.hint,
+      })),
+      warnings: accessWarnings,
+      probes: accessProbes,
+    },
     indexExists,
     indexMtime,
     lastIngestAt: state.updatedAt || null,

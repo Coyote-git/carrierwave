@@ -74,8 +74,11 @@ Layer 0 — Archive (Crash-safe immutable raw transcripts, outside Obsidian Sync
 
 ## 60-Second Vault Setup
 
+> [!IMPORTANT]
+> **macOS folder placement (avoid `~/Documents`, `~/Desktop`, `~/Downloads`):** Put your CarrierWave vault directly under your home folder at **`~/CarrierWave`** (the default for new installs; existing `~/Documents/CarrierWave` vaults still auto-detect). macOS TCC protects `~/Documents`, `~/Desktop`, and `~/Downloads` and silently revokes access with `EPERM` errors whenever adhoc-signed terminals, multiplexers (e.g. `herdr`/Moshi), or agent binaries update. Putting the vault at `~/CarrierWave` avoids macOS TCC lockouts permanently — Obsidian Sync works identically with any folder path. Run `carrier doctor` anytime to actively test read/write access.
+
 ```bash
-# Initialize a fresh vault at ~/Documents/CarrierWave
+# Initialize a fresh vault at ~/CarrierWave
 npm run cli -- init
 npm run cli -- channel-new --title "Acme App" --domain projects --partition acme-app
 npm run cli -- lock acme-app \
@@ -189,7 +192,7 @@ All personal routing, vault paths, and household partition lists stay local in `
 
 | Env Var | Default | Role |
 |---|---|---|
-| `CARRIER_VAULT` | `~/Documents/CarrierWave` | Lean Obsidian-synced Markdown vault |
+| `CARRIER_VAULT` | `~/CarrierWave` (auto-fallback `~/Documents/CarrierWave`) | Lean Obsidian-synced Markdown vault (keep outside `~/Documents` on macOS to avoid TCC `EPERM` lockouts) |
 | `CARRIER_ARCHIVE` | `~/CarrierWaveRaw` | Immutable raw transcript Archive (synced via rsync/NAS, not Obsidian Sync) |
 | `CARRIER_INDEX` | `~/.carrierwave/index.db` | Derived SQLite FTS5 index |
 | `CARRIER_HOST` | auto (`mbp` / `mini` / hostname) | Host namespace for zero-collision multi-machine Archive writes |
@@ -241,7 +244,7 @@ Exposes 14 native tools: `carrier_directory`, `carrier_open`, `carrier_search`, 
 ### Claude Desktop App (macOS & Windows — 1-Click `.mcpb` Bundle)
 
 1. Download [`carrierwave.mcpb`](https://github.com/Coyote-git/carrierwave/releases/latest/download/carrierwave.mcpb) from the latest GitHub Release (requires Node.js 22+).
-2. Double-click `carrierwave.mcpb` (or drag it into **Claude Desktop → Settings → Extensions**), pick your local vault folder (default: `~/Documents/CarrierWave`), and turn the extension **ON**.
+2. Double-click `carrierwave.mcpb` (or drag it into **Claude Desktop → Settings → Extensions**), pick your local vault folder (default: `~/CarrierWave` — **on macOS, keep it outside `~/Documents`, `~/Desktop`, and `~/Downloads`** to avoid macOS TCC `EPERM` lockouts), and turn the extension **ON**.
 3. Because Claude Desktop does not auto-load `SKILL.md`, paste this once into **Settings → Profile → Personal Preferences** so Claude checks your vault automatically:
 
 ```text

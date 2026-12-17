@@ -7,6 +7,7 @@ import fsSync from "node:fs";
 import {
   channelFile,
   directoryFile,
+  formatAccessError,
   loadConfig,
 } from "./paths.js";
 import {
@@ -442,6 +443,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error(err instanceof Error ? err.message : String(err));
+  console.error(formatAccessError(err));
   process.exit(1);
 });

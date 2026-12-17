@@ -29,7 +29,7 @@ Optional per-profile config (`~/.hermes/carrierwave.json`, or run `hermes memory
 
 ```json
 {
-  "vault_path": "~/Documents/CarrierWave",
+  "vault_path": "~/CarrierWave",
   "archive_path": "~/CarrierWaveRaw",
   "cli_path": "/absolute/path/to/carrierwave/server/dist/cli.js",
   "allowed_channels": "member-health,shared-care",

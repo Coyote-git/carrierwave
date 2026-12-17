@@ -7,7 +7,7 @@
 import fs from "node:fs/promises";
 import fsSync from "node:fs";
 import readline from "node:readline";
-import { channelFile, directoryFile } from "./paths.js";
+import { channelFile, directoryFile, formatAccessError } from "./paths.js";
 import { createChannel, loadChannel } from "./vault.js";
 import {
   closeSignal,
@@ -573,7 +573,7 @@ export async function handleMcpMessage(
       result: {
         protocolVersion: "2024-11-05",
         capabilities: { tools: {} },
-        serverInfo: { name: "carrierwave", version: "3.0.0" },
+        serverInfo: { name: "carrierwave", version: "3.1.1" },
       },
     };
   }
@@ -608,7 +608,7 @@ export async function handleMcpMessage(
           content: [
             {
               type: "text",
-              text: err instanceof Error ? err.message : String(err),
+              text: formatAccessError(err),
             },
           ],
         },

@@ -1,7 +1,7 @@
 /**
  * Path & URI resolution for CarrierWave (Communications / Signals memory architecture).
  *
- * Vault (lean Obsidian-synced markdown):   CARRIER_VAULT   (default ~/Documents/CarrierWave, fallback ~/Documents/Tapestry)
+ * Vault (lean Obsidian-synced markdown):   CARRIER_VAULT   (default ~/CarrierWave, auto-fallback ~/Documents/CarrierWave & ~/Documents/Tapestry)
  * Archive (immutable raw logs, rsync/NAS): CARRIER_ARCHIVE (default ~/CarrierWaveRaw, fallback ~/TapestryRaw)
  * Derived Index (rebuildable SQLite):      CARRIER_INDEX   (default ~/.carrierwave/index.db)
  */
@@ -23,10 +23,178 @@ function envFirst(...names: string[]): string | undefined {
   return undefined;
 }
 
-function preferPath(primary: string, legacy: string): string {
+function preferPaths(primary: string, ...fallbacks: string[]): string {
   if (fsSync.existsSync(primary)) return primary;
-  if (fsSync.existsSync(legacy)) return legacy;
+  for (const candidate of fallbacks) {
+    if (fsSync.existsSync(candidate)) return candidate;
+  }
   return primary;
+}
+
+export interface PathAccessProbe {
+  label: string;
+  path: string;
+  exists: boolean;
+  readable: boolean;
+  writable: boolean;
+  ok: boolean;
+  code: "OK" | "MISSING" | "EPERM_TCC" | "EPERM" | "ERROR";
+  tccProtected: boolean;
+  hint?: string;
+}
+
+const MAC_TCC_DIRS = ["Documents", "Desktop", "Downloads"] as const;
+
+/**
+ * True when `targetPath` sits inside a macOS TCC-protected user folder
+ * (~/Documents, ~/Desktop, ~/Downloads). Terminal hosts and adhoc-signed binaries
+ * can silently lose access to these folders after updates, causing EPERM errors.
+ */
+export function isMacProtectedPath(targetPath: string): boolean {
+  const resolved = path.resolve(expandHome(targetPath));
+  const home = os.homedir();
+  const candidates = [
+    ...MAC_TCC_DIRS.map((d) => path.join(home, d)),
+    // Also detect explicit /Users/<name>/(Documents|Desktop|Downloads) paths in error strings
+  ];
+  for (const base of candidates) {
+    if (resolved === base || resolved.startsWith(base + path.sep)) {
+      return true;
+    }
+  }
+  return /^\/Users\/[^/]+\/(Documents|Desktop|Downloads)(\/|$)/i.test(resolved);
+}
+
+/**
+ * Active read + write probe against a directory (or parent dir of a file).
+ * Unlike `existsSync`/`statSync` — which can return a false positive under macOS TCC —
+ * this actually calls `readdirSync` and creates/unlinks a tiny probe file.
+ */
+export function probePathAccess(
+  label: string,
+  targetPath: string,
+  mode: "dir" | "file" = "dir",
+): PathAccessProbe {
+  const resolved = path.resolve(expandHome(targetPath));
+  const dirToProbe = mode === "file" ? path.dirname(resolved) : resolved;
+  const tccProtected = isMacProtectedPath(resolved);
+  const exists = fsSync.existsSync(dirToProbe);
+
+  if (!exists) {
+    return {
+      label,
+      path: resolved,
+      exists: false,
+      readable: false,
+      writable: false,
+      ok: true,
+      code: "MISSING",
+      tccProtected,
+      hint: tccProtected
+        ? `Path is inside a macOS TCC-protected folder (${dirToProbe}). Prefer ~/CarrierWave so terminal/host updates never revoke access.`
+        : undefined,
+    };
+  }
+
+  let readable = false;
+  let writable = false;
+  let errCode = "";
+  let errMsg = "";
+
+  try {
+    fsSync.readdirSync(dirToProbe);
+    readable = true;
+  } catch (err) {
+    const e = err as NodeJS.ErrnoException;
+    errCode = e.code || "ERR";
+    errMsg = e.message || String(err);
+  }
+
+  if (readable) {
+    const probeFile = path.join(
+      dirToProbe,
+      `.carrierwave-probe-${process.pid}-${Date.now()}.tmp`,
+    );
+    try {
+      fsSync.writeFileSync(probeFile, "ok", { flag: "wx" });
+      fsSync.unlinkSync(probeFile);
+      writable = true;
+    } catch (err) {
+      try {
+        if (fsSync.existsSync(probeFile)) fsSync.unlinkSync(probeFile);
+      } catch {
+        /* ignore cleanup error */
+      }
+      const e = err as NodeJS.ErrnoException;
+      errCode = e.code || "ERR";
+      errMsg = e.message || String(err);
+    }
+  }
+
+  if (readable && writable) {
+    return {
+      label,
+      path: resolved,
+      exists: true,
+      readable: true,
+      writable: true,
+      ok: true,
+      code: "OK",
+      tccProtected,
+      hint:
+        process.platform === "darwin" && tccProtected
+          ? `Advisory: ${label} sits inside a macOS TCC-protected folder (~/Documents, ~/Desktop, or ~/Downloads). Move it to ~/CarrierWave to avoid EPERM lockouts after terminal or agent host updates.`
+          : undefined,
+    };
+  }
+
+  const isPerm = errCode === "EPERM" || errCode === "EACCES";
+  const code = isPerm ? (tccProtected ? "EPERM_TCC" : "EPERM") : "ERROR";
+  const hint =
+    code === "EPERM_TCC"
+      ? `ACCESS_BLOCKED (macOS TCC ${errCode}) on "${resolved}". macOS silently revokes ~/Documents, ~/Desktop, and ~/Downloads access when adhoc-signed terminal hosts (e.g. herdr/Moshi) update. Permanent fix: move your vault outside ~/Documents (recommended: ~/CarrierWave) and set CARRIER_VAULT=~/CarrierWave (or vaultPath in ~/.carrierwave/config.json). Temporary fix: remove & re-add your terminal host in System Settings -> Privacy & Security -> Full Disk Access, then fully restart it.`
+      : isPerm
+        ? `ACCESS_BLOCKED (${errCode}) on "${resolved}": ${errMsg}. Check directory permissions or host sandbox settings.`
+        : `Access probe failed on "${resolved}": ${errMsg}`;
+
+  return {
+    label,
+    path: resolved,
+    exists: true,
+    readable,
+    writable,
+    ok: false,
+    code,
+    tccProtected,
+    hint,
+  };
+}
+
+/**
+ * Turns raw EPERM / EACCES filesystem errors into an actionable, fail-loud diagnostic
+ * so agents and users immediately see macOS TCC blocks instead of silent memory drift.
+ */
+export function formatAccessError(err: unknown, fallbackPath?: string): string {
+  const e = err as NodeJS.ErrnoException | undefined;
+  const rawMsg = err instanceof Error ? err.message : String(err);
+  const code = e?.code || (/\bEPERM\b/.test(rawMsg) ? "EPERM" : /\bEACCES\b/.test(rawMsg) ? "EACCES" : "");
+  if (code !== "EPERM" && code !== "EACCES") {
+    return rawMsg;
+  }
+  const errPath =
+    (typeof e?.path === "string" && e.path) ||
+    rawMsg.match(/['"]([^'"]+)['"]/)?.[1] ||
+    fallbackPath ||
+    "";
+  const tcc = errPath ? isMacProtectedPath(errPath) : false;
+  if (tcc) {
+    return (
+      `ACCESS_BLOCKED (macOS TCC ${code} on ${errPath}): This shell/host process cannot read or write inside ~/Documents, ~/Desktop, or ~/Downloads. ` +
+      `Tell the user immediately. Permanent fix: move the vault outside ~/Documents (recommended: ~/CarrierWave) and set CARRIER_VAULT=~/CarrierWave (or vaultPath in ~/.carrierwave/config.json). ` +
+      `Or re-grant Full Disk Access to the host binary (e.g. herdr/Terminal) and fully restart it.`
+    );
+  }
+  return `ACCESS_BLOCKED (${code}${errPath ? ` on ${errPath}` : ""}): ${rawMsg}. Check filesystem permissions or run \`carrier doctor\`.`;
 }
 
 export function expandHome(p: string): string {
@@ -53,7 +221,7 @@ export function configDir(): string {
   if (homeEnv) {
     return path.resolve(expandHome(homeEnv));
   }
-  return preferPath(
+  return preferPaths(
     path.join(os.homedir(), ".carrierwave"),
     path.join(os.homedir(), ".tapestry"),
   );
@@ -76,7 +244,8 @@ export function loadConfig(): CarrierConfig {
     expandHome(
       envFirst("CARRIER_VAULT", "TAPESTRY_VAULT") ||
         fileCfg.vaultPath ||
-        preferPath(
+        preferPaths(
+          path.join(os.homedir(), "CarrierWave"),
           path.join(os.homedir(), "Documents", "CarrierWave"),
           path.join(os.homedir(), "Documents", "Tapestry"),
         ),
@@ -87,7 +256,7 @@ export function loadConfig(): CarrierConfig {
     expandHome(
       envFirst("CARRIER_ARCHIVE", "TAPESTRY_ARCHIVE") ||
         fileCfg.archivePath ||
-        preferPath(
+        preferPaths(
           path.join(os.homedir(), "CarrierWaveRaw"),
           path.join(os.homedir(), "TapestryRaw"),
         ),

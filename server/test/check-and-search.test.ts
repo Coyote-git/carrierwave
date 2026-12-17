@@ -10,6 +10,12 @@ import { alignAll } from "../src/align.js";
 import { queryLogIndex, searchIndex } from "../src/index.js";
 import { appendLogRow } from "../src/logs.js";
 import { handleMcpMessage } from "../src/mcp.js";
+import {
+  formatAccessError,
+  isMacProtectedPath,
+  probePathAccess,
+} from "../src/paths.js";
+import { runDoctor } from "../src/ingest.js";
 
 async function withTempEnv(fn: (root: string) => Promise<void>) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "carrier-check-"));
@@ -518,5 +524,33 @@ test("Jaccard near-duplicate check, bi-temporal effectiveDate, projection budget
     assert.match(proj, /\*\*Budget:\*\* [\d,]+ \/ 24,000 chars \(\d+%\)/);
     assert.match(proj, /\*\*Pinned:\*\* 1 \(\d+ chars\)/);
     assert.ok(proj.includes("_[2025-06-15]_"));
+  });
+});
+
+test("access probe, doctor health check, and macOS TCC EPERM diagnostics fail loud cleanly", async () => {
+  assert.equal(isMacProtectedPath("/Users/alex/Documents/CarrierWave"), true);
+  assert.equal(isMacProtectedPath("/Users/alex/Desktop/CarrierWave"), true);
+  assert.equal(isMacProtectedPath("/Users/alex/Downloads/CarrierWave"), true);
+  assert.equal(isMacProtectedPath("/Users/alex/CarrierWave"), false);
+
+  const err = Object.assign(
+    new Error("EPERM: operation not permitted, open '/Users/alex/Documents/CarrierWave/DIRECTORY.md'"),
+    { code: "EPERM", path: "/Users/alex/Documents/CarrierWave/DIRECTORY.md" },
+  );
+  const formatted = formatAccessError(err);
+  assert.ok(formatted.includes("ACCESS_BLOCKED"));
+  assert.ok(formatted.includes("macOS TCC"));
+  assert.ok(formatted.includes("~/CarrierWave"));
+
+  await withTempEnv(async (root) => {
+    await initVaultScaffold();
+    const probeOk = probePathAccess("vault", path.join(root, "vault"), "dir");
+    assert.equal(probeOk.ok, true);
+    assert.equal(probeOk.readable, true);
+    assert.equal(probeOk.writable, true);
+
+    const doc = await runDoctor();
+    assert.equal(doc.access.ok, true);
+    assert.equal(doc.access.blocked.length, 0);
   });
 });

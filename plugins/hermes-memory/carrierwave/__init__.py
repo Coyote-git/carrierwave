@@ -577,8 +577,8 @@ class CarrierWaveMemoryProvider(MemoryProvider):
             {
                 "key": "vault_path",
                 "type": "text",
-                "description": "Path to your CarrierWave Obsidian Markdown vault (default: ~/Documents/CarrierWave)",
-                "default": "~/Documents/CarrierWave",
+                "description": "Path to your CarrierWave Obsidian Markdown vault (default: ~/CarrierWave — avoid ~/Documents on macOS to prevent TCC EPERM lockouts)",
+                "default": "~/CarrierWave",
             },
             {
                 "key": "archive_path",

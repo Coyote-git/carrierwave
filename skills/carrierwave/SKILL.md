@@ -16,7 +16,9 @@ metadata:
 
 # CarrierWave (Signals & Projections Memory Skill)
 
-Vault markdown (`~/Documents/CarrierWave`) is the human-readable state; Layer 0 Archive (`~/CarrierWaveRaw`) holds immutable raw transcripts. Use the `carrier_*` MCP tools (or CLI `node --no-warnings /path/to/carrierwave/server/dist/cli.js <cmd>`).
+Vault markdown (`~/CarrierWave`, or legacy `~/Documents/CarrierWave`) is the human-readable state; Layer 0 Archive (`~/CarrierWaveRaw`) holds immutable raw transcripts. Use the `carrier_*` MCP tools (or CLI `node --no-warnings /path/to/carrierwave/server/dist/cli.js <cmd>`).
+
+> **Fail-loud access guardrail:** If `carrier_directory`, `carrier_open`, or any write tool returns `EPERM`, `EACCES`, or `ACCESS_BLOCKED`, tell the user **immediately on the first turn** (never wait until the end of a session to mention memory was blocked) and recommend running `carrier_doctor` or moving the vault outside macOS TCC-protected folders (`~/Documents`, `~/Desktop`, `~/Downloads`) to `~/CarrierWave`.
 
 ## Vocabulary
 
@@ -52,6 +54,7 @@ Vault markdown (`~/Documents/CarrierWave`) is the human-readable state; Layer 0 
 
 When the user asks to set up a new CarrierWave vault (or `carrier_directory` returns 0 channels), walk them through a short 5-step interview rather than guessing their structure:
 
+0. **Safe folder placement (macOS TCC guardrail):** Place new vaults directly under the home directory at **`~/CarrierWave`** (never inside `~/Documents`, `~/Desktop`, or `~/Downloads` on macOS, because macOS TCC silently revokes access with `EPERM` whenever adhoc-signed terminals or agent hosts update; Obsidian Sync works identically with `~/CarrierWave`).
 1. **General profile (`general/profile.md`):** ask for 3–5 concise always-on pointers (household/role, machines/harnesses used, top active areas) and write them into `general/profile.md`.
 2. **Domains & channels:** propose clean top-level domains (`health`, `projects`, `career`, `writing`, `inbox`, plus any custom lane they want) and map their active topics to flat 1-level channel slugs (`channels/<id>/`).
 3. **Partitions & relays:** assign a dedicated partition to every person (e.g. `alex`, `sam`) and every distinct project (e.g. `acme-app`) so signals and FTS5 search never bleed across boundaries. Add `relays: ["general/household"]` on channels that share household context.
