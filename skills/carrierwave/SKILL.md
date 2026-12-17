@@ -1,10 +1,17 @@
 ---
 name: carrierwave
 description: >
-  CarrierWave (v3) personal memory architecture (Directory -> open <channel> -> search Archive/Logs/Signals ->
-  capture provisional / lock verified -> align). Use when managing durable personal state, projects,
-  health, career, or life channels via CarrierWave MCP tools (`carrier_*`) or CLI (`carrier`).
+  CarrierWave (v3) files-first personal memory engine: per-channel compiled Markdown projections
+  (DIRECTORY.md -> open <channel>), atomic signals with supersession, cold SQL log queries,
+  and Node 22 SQLite FTS5 archive search via MCP (`carrier_*`) or CLI (`carrier`).
 version: 3.1.0
+author: Coyote-git
+tags: [memory, obsidian, markdown, sqlite, mcp, projections]
+metadata:
+  openclaw:
+    requires:
+      bins:
+        - node
 ---
 
 # CarrierWave (Signals & Projections Memory Skill)

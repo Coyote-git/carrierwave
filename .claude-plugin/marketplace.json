@@ -1,0 +1,22 @@
+{
+  "name": "carrierwave",
+  "owner": {
+    "name": "Coyote-git",
+    "url": "https://github.com/Coyote-git"
+  },
+  "metadata": {
+    "description": "CarrierWave — files-first personal memory engine for AI agents (per-channel Markdown projections + Node 22 SQLite MCP)."
+  },
+  "plugins": [
+    {
+      "name": "carrierwave",
+      "source": "./",
+      "description": "Files-first personal memory engine for AI agents: per-channel compiled Obsidian Markdown projections, atomic signals, cold SQL log queries, and zero-dependency Node 22 SQLite FTS5.",
+      "version": "3.1.0",
+      "homepage": "https://carrierwave.coyotes.cloud",
+      "repository": "https://github.com/Coyote-git/carrierwave",
+      "license": "MIT",
+      "keywords": ["memory", "obsidian", "markdown", "sqlite", "fts5", "mcp", "projections"]
+    }
+  ]
+}

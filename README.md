@@ -236,6 +236,12 @@ node --no-warnings server/dist/cli.js mcp
 
 Exposes 14 native tools: `carrier_directory`, `carrier_open`, `carrier_search`, `carrier_query_log`, `carrier_log`, `carrier_capture`, `carrier_lock`, `carrier_close`, `carrier_reject`, `carrier_check`, `carrier_align`, `carrier_channel_new`, `carrier_doctor`, and `carrier_ingest`.
 
+### Claude Code Plugin (1-Step Install: MCP + Skill)
+
+```text
+/plugin install carrierwave --marketplace Coyote-git/carrierwave
+```
+
 ### Claude Code / Antigravity / Cursor (JSON `mcpServers`)
 
 ```json
@@ -249,7 +255,20 @@ Exposes 14 native tools: `carrier_directory`, `carrier_open`, `carrier_search`, 
 }
 ```
 
-### Hermes / Scoped Multi-User Profiles (YAML)
+### OpenCode (`opencode.json`)
+
+```json
+{
+  "mcp": {
+    "carrierwave": {
+      "type": "local",
+      "command": ["node", "--no-warnings", "/absolute/path/to/carrierwave/server/dist/cli.js", "mcp"]
+    }
+  }
+}
+```
+
+### Hermes / OpenClaw / Scoped Multi-User Profiles (YAML)
 
 For isolated profiles (e.g. a spouse or collaborator with read/write access to one channel and read-only access to a shared channel):
 
