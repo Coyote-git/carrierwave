@@ -7,8 +7,8 @@
 import fs from "node:fs/promises";
 import fsSync from "node:fs";
 import readline from "node:readline";
-import { channelFile, directoryFile, formatAccessError } from "./paths.js";
-import { createChannel, loadChannel } from "./vault.js";
+import { channelFile, channelsRoot, directoryFile, formatAccessError } from "./paths.js";
+import { createChannel, initVaultScaffold, loadChannel } from "./vault.js";
 import {
   closeSignal,
   commitSitting,
@@ -375,6 +375,9 @@ async function callTool(name: string, args: Record<string, unknown>): Promise<st
         return lines.join("\n") + "\n";
       }
       const p = directoryFile();
+      if (!fsSync.existsSync(channelsRoot())) {
+        await initVaultScaffold();
+      }
       if (!fsSync.existsSync(p)) await compileDirectory();
       return await fs.readFile(p, "utf8");
     }
@@ -598,7 +601,7 @@ export async function handleMcpMessage(
       result: {
         protocolVersion: "2024-11-05",
         capabilities: { tools: {} },
-        serverInfo: { name: "carrierwave", version: "3.1.1" },
+        serverInfo: { name: "carrierwave", version: "3.2.0" },
       },
     };
   }

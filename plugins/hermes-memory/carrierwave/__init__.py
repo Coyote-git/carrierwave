@@ -201,7 +201,7 @@ class _McpPipeClient:
         self._send_unlocked("initialize", {
             "protocolVersion": "2024-11-05",
             "capabilities": {},
-            "clientInfo": {"name": "hermes-carrierwave", "version": "3.1.0"},
+            "clientInfo": {"name": "hermes-carrierwave", "version": "3.2.0"},
         })
         self._initialized = True
         return self._proc

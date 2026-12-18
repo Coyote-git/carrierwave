@@ -1,6 +1,6 @@
 {
   "name": "carrierwave",
-  "version": "3.1.1",
+  "version": "3.2.0",
   "description": "Files-first personal memory engine for AI agents: per-channel compiled Obsidian Markdown projections, atomic signals, cold SQL log queries, and zero-dependency Node 22 SQLite FTS5.",
   "author": {
     "name": "Coyote-git",

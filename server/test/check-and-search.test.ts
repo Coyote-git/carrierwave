@@ -11,6 +11,7 @@ import { queryLogIndex, searchIndex } from "../src/index.js";
 import { appendLogRow } from "../src/logs.js";
 import { handleMcpMessage } from "../src/mcp.js";
 import {
+  expandHome,
   formatAccessError,
   isMacProtectedPath,
   probePathAccess,
@@ -622,5 +623,29 @@ test("checkVault emits INBOX_SPLIT_CANDIDATE for clustered or overflowing inbox 
       projReport.diagnostics.filter((d) => d.code === "INBOX_SPLIT_CANDIDATE").length,
       0,
     );
+  });
+});
+
+test("Windows/MCPB path expansion and first-run MCP carrier_directory auto-bootstrap fresh vault", async () => {
+  assert.equal(expandHome("${HOME}/CarrierWave"), path.join(os.homedir(), "CarrierWave"));
+  assert.equal(expandHome("%USERPROFILE%\\CarrierWave"), path.join(os.homedir(), "CarrierWave"));
+
+  await withTempEnv(async (root) => {
+    // Do NOT call initVaultScaffold() — simulate a brand-new Claude Desktop .mcpb install
+    const res = await handleMcpMessage({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name: "carrier_directory", arguments: {} },
+    });
+    assert.ok(res && !res.error, "carrier_directory should succeed on a brand-new vault");
+    const result = res.result as { isError?: boolean; content: Array<{ text: string }> };
+    assert.ok(!result.isError);
+    assert.ok(result.content[0]!.text.includes("# CarrierWave Directory"));
+    const dirExists = await fs
+      .stat(path.join(root, "vault", "DIRECTORY.md"))
+      .then(() => true)
+      .catch(() => false);
+    assert.equal(dirExists, true);
   });
 });

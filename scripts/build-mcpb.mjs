@@ -86,8 +86,8 @@ const manifest = {
       type: "directory",
       title: "CarrierWave Vault Directory",
       description:
-        "Local Obsidian-compatible Markdown folder (on macOS, prefer ~/CarrierWave outside ~/Documents, ~/Desktop, or ~/Downloads to avoid TCC permission lockouts)",
-      default: "~/CarrierWave",
+        "Local Obsidian-compatible Markdown folder (default: ~/CarrierWave on macOS/Linux, C:\\Users\\<You>\\CarrierWave on Windows; avoid macOS ~/Documents TCC folders or Windows OneDrive Files On-Demand folders)",
+      default: "${HOME}/CarrierWave",
       required: false,
     },
   },

@@ -53,14 +53,13 @@ const MAC_TCC_DIRS = ["Documents", "Desktop", "Downloads"] as const;
  */
 export function isMacProtectedPath(targetPath: string): boolean {
   const resolved = path.resolve(expandHome(targetPath));
-  const home = os.homedir();
-  const candidates = [
-    ...MAC_TCC_DIRS.map((d) => path.join(home, d)),
-    // Also detect explicit /Users/<name>/(Documents|Desktop|Downloads) paths in error strings
-  ];
-  for (const base of candidates) {
-    if (resolved === base || resolved.startsWith(base + path.sep)) {
-      return true;
+  if (process.platform === "darwin") {
+    const home = os.homedir();
+    const candidates = MAC_TCC_DIRS.map((d) => path.join(home, d));
+    for (const base of candidates) {
+      if (resolved === base || resolved.startsWith(base + path.sep)) {
+        return true;
+      }
     }
   }
   return /^\/Users\/[^/]+\/(Documents|Desktop|Downloads)(\/|$)/i.test(resolved);
@@ -200,9 +199,15 @@ export function formatAccessError(err: unknown, fallbackPath?: string): string {
 }
 
 export function expandHome(p: string): string {
-  if (p === "~") return os.homedir();
+  if (p === "~" || p === "${HOME}" || p === "%USERPROFILE%") return os.homedir();
   if (p.startsWith("~/") || p.startsWith("~\\")) {
     return path.join(os.homedir(), p.slice(2));
+  }
+  if (p.startsWith("${HOME}/") || p.startsWith("${HOME}\\")) {
+    return path.join(os.homedir(), p.slice("${HOME}/".length));
+  }
+  if (p.startsWith("%USERPROFILE%/") || p.startsWith("%USERPROFILE%\\")) {
+    return path.join(os.homedir(), p.slice("%USERPROFILE%/".length));
   }
   return p;
 }
@@ -481,8 +486,8 @@ export function resolveSourceRef(
   if (withoutFrag.startsWith("chat://") || withoutFrag.startsWith("http://") || withoutFrag.startsWith("https://")) {
     return { scheme: withoutFrag.split("://")[0]!, filePath: null, fragment, checkable: false };
   }
-  // Bare relative path inside CarrierWave vault or personal vault
-  if (withoutFrag.startsWith("/")) {
+  // Bare absolute path (POSIX or Windows drive)
+  if (withoutFrag.startsWith("/") || /^[A-Za-z]:[\\/]/.test(withoutFrag)) {
     return { scheme: "file", filePath: withoutFrag, fragment, checkable: true };
   }
   return { scheme: "freeform", filePath: null, fragment, checkable: false };

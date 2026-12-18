@@ -1,5 +1,5 @@
 name: carrierwave
-version: 3.1.0
+version: 3.2.0
 description: "Files-first CarrierWave memory provider for Hermes: auto-injected DIRECTORY.md, per-channel compiled projections, atomic signals, cold SQL log queries, and real-time Layer 0 archive capture."
 author: Coyote-git
 license: MIT

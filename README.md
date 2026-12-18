@@ -244,8 +244,12 @@ Exposes 14 native tools: `carrier_directory`, `carrier_open`, `carrier_search`, 
 
 ### Claude Desktop App (macOS & Windows — 1-Click `.mcpb` Bundle)
 
-1. Download [`carrierwave.mcpb`](https://github.com/Coyote-git/carrierwave/releases/latest/download/carrierwave.mcpb) from the latest GitHub Release (requires Node.js 22+).
-2. Double-click `carrierwave.mcpb` (or drag it into **Claude Desktop → Settings → Extensions**), pick your local vault folder (default: `~/CarrierWave` — **on macOS, keep it outside `~/Documents`, `~/Desktop`, and `~/Downloads`** to avoid macOS TCC `EPERM` lockouts), and turn the extension **ON**.
+No terminal or manual `carrier init` needed — CarrierWave auto-creates your vault folder on first use, and Claude Desktop ships with a bundled Node.js runtime for `.mcpb` extensions.
+
+1. Download [`carrierwave.mcpb`](https://github.com/Coyote-git/carrierwave/releases/latest/download/carrierwave.mcpb) from the latest GitHub Release.
+2. Install into Claude Desktop:
+   - **macOS:** Double-click `carrierwave.mcpb` (or drag it into **Claude Desktop → Settings → Extensions**). Pick your vault folder (default: `~/CarrierWave` — **keep it outside `~/Documents`, `~/Desktop`, and `~/Downloads`** to avoid macOS TCC `EPERM` lockouts) and toggle the extension **ON**.
+   - **Windows:** Drag `carrierwave.mcpb` into **Claude Desktop → Settings → Extensions** (or open **Settings → Extensions → Advanced → Install Extension...** if double-clicking asks which app to open with). Pick your vault folder (default: `C:\Users\<You>\CarrierWave` — **avoid OneDrive-synced `Documents` folders** if Files On-Demand is enabled, so cloud stubs don't lock Markdown reads/writes) and toggle the extension **ON**. *(If your Claude Desktop build uses an older bundled Node without `node:sqlite`, install [Node.js 22 LTS](https://nodejs.org/) or use the manual `claude_desktop_config.json` path `%APPDATA%\Claude\claude_desktop_config.json`.)*
 3. Because Claude Desktop does not auto-load `SKILL.md`, paste this once into **Settings → Profile → Personal Preferences** so Claude checks your vault automatically:
 
 ```text

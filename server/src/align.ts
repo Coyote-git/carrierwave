@@ -8,6 +8,7 @@
  *   3. Local derived SQLite FTS5 index (`~/.carrierwave/index.db`)
  */
 import fs from "node:fs/promises";
+import path from "node:path";
 import { channelFile, directoryFile } from "./paths.js";
 import { serializeFrontmatter } from "./frontmatter.js";
 import {
@@ -586,6 +587,7 @@ export async function compileDirectory(): Promise<{
   );
 
   const outPath = directoryFile();
+  await fs.mkdir(path.dirname(outPath), { recursive: true });
   await fs.writeFile(outPath, full, "utf8");
   return { path: outPath, chars: full.length, channelCount: channels.length };
 }

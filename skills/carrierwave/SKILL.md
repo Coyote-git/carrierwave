@@ -4,7 +4,7 @@ description: >
   CarrierWave (v3) files-first personal memory engine: per-channel compiled Markdown projections
   (DIRECTORY.md -> open <channel>), atomic signals with supersession, cold SQL log queries,
   and Node 22 SQLite FTS5 archive search via MCP (`carrier_*`) or CLI (`carrier`).
-version: 3.1.0
+version: 3.2.0
 author: Coyote-git
 tags: [memory, obsidian, markdown, sqlite, mcp, projections]
 metadata:
