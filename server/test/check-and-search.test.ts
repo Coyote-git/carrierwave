@@ -548,6 +548,7 @@ test("access probe, doctor health check, and macOS TCC EPERM diagnostics fail lo
     assert.equal(probeOk.ok, true);
     assert.equal(probeOk.readable, true);
     assert.equal(probeOk.writable, true);
+    assert.equal(probeOk.tccSafe, true);
 
     const doc = await runDoctor();
     assert.equal(doc.access.ok, true);

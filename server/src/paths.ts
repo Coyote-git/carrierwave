@@ -39,7 +39,8 @@ export interface PathAccessProbe {
   writable: boolean;
   ok: boolean;
   code: "OK" | "MISSING" | "EPERM_TCC" | "EPERM" | "ERROR";
-  tccProtected: boolean;
+  /** True when the path sits outside macOS TCC-protected folders (~/Documents, ~/Desktop, ~/Downloads). */
+  tccSafe: boolean;
   hint?: string;
 }
 
@@ -78,6 +79,7 @@ export function probePathAccess(
   const resolved = path.resolve(expandHome(targetPath));
   const dirToProbe = mode === "file" ? path.dirname(resolved) : resolved;
   const tccProtected = isMacProtectedPath(resolved);
+  const tccSafe = !tccProtected;
   const exists = fsSync.existsSync(dirToProbe);
 
   if (!exists) {
@@ -89,7 +91,7 @@ export function probePathAccess(
       writable: false,
       ok: true,
       code: "MISSING",
-      tccProtected,
+      tccSafe,
       hint: tccProtected
         ? `Path is inside a macOS TCC-protected folder (${dirToProbe}). Prefer ~/CarrierWave so terminal/host updates never revoke access.`
         : undefined,
@@ -140,7 +142,7 @@ export function probePathAccess(
       writable: true,
       ok: true,
       code: "OK",
-      tccProtected,
+      tccSafe,
       hint:
         process.platform === "darwin" && tccProtected
           ? `Advisory: ${label} sits inside a macOS TCC-protected folder (~/Documents, ~/Desktop, or ~/Downloads). Move it to ~/CarrierWave to avoid EPERM lockouts after terminal or agent host updates.`
@@ -165,7 +167,7 @@ export function probePathAccess(
     writable,
     ok: false,
     code,
-    tccProtected,
+    tccSafe,
     hint,
   };
 }
