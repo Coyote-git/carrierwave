@@ -277,7 +277,8 @@ export async function compileChannelProjection(
       d.code === "DUPLICATE_ACTIVE_KEY" ||
       d.code === "KEYWORD_CONFLICT" ||
       d.code === "CROSS_PARTITION_LEAK" ||
-      d.code === "PARTITION_MISMATCH",
+      d.code === "PARTITION_MISMATCH" ||
+      d.code === "INBOX_SPLIT_CANDIDATE",
   );
 
   const sections: string[] = [];

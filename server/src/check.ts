@@ -15,6 +15,22 @@ export const PROJECTION_WARN_CHARS = 24_000;
 const STALE_DECISION_DAYS = 90;
 const JACCARD_DUP_THRESHOLD = 0.45;
 const JACCARD_MIN_TOKENS = 6;
+const INBOX_CLUSTER_MIN_SIGNALS = 3;
+const INBOX_OVERFLOW_THRESHOLD = 5;
+
+const GENERIC_CLUSTER_TOKENS = new Set([
+  "scratch", "inbox", "general", "misc", "notes", "note", "todo", "plan", "planned",
+  "project", "projects", "status", "update", "updated", "setup", "config", "system",
+  "local", "machine", "default", "active", "current", "currently", "keep", "make", "work",
+  "working", "built", "build", "building", "pending", "ready", "need", "needs", "want",
+  "wants", "added", "create", "created", "moved", "running", "parked", "launch", "later",
+  "first", "next", "done", "open", "close", "closed", "check", "review", "track", "tracking",
+  "repo", "site", "file", "files", "folder", "session", "agent", "user", "users", "data",
+  "list", "item", "items", "thing", "things", "time", "week", "month", "year", "today",
+  "daily", "weekly", "just", "like", "some", "many", "most", "very", "much", "even",
+  "back", "down", "without", "because", "since", "until", "through", "around", "between",
+  "start", "started", "stop", "stopped", "change", "changed", "based", "draft", "idea", "ideas",
+]);
 
 const STOPWORDS = new Set([
   "the", "and", "for", "with", "that", "this", "from", "are", "was", "were",
@@ -31,6 +47,88 @@ function tokenizeForJaccard(text: string): Set<string> {
     .split(/\s+/)
     .filter((w) => w.length >= 3 && !STOPWORDS.has(w) && !/^\d+$/.test(w));
   return new Set(words);
+}
+
+/**
+ * Deterministic channel-promotion detector for inbox / triage lanes (0 LLM tokens).
+ * Flags when >= 3 active inbox signals cluster around a shared topic/key prefix, or when
+ * inbox accumulates >= 5 active signals overall so it stays a triage bucket rather than a junk drawer.
+ */
+function detectInboxSplitCandidates(channel: Channel, active: Signal[]): Diagnostic[] {
+  if (channel.id !== "inbox" && channel.domain !== "inbox") return [];
+  if (active.length < INBOX_CLUSTER_MIN_SIGNALS) return [];
+
+  const out: Diagnostic[] = [];
+  const clusteredIds = new Set<string>();
+
+  // 1. Key-prefix topic clusters: e.g. scratch/<topic>/<slug>
+  const byTopic = new Map<string, Signal[]>();
+  for (const s of active) {
+    const parts = (s.key || "").split("/").filter(Boolean);
+    const topic = parts.length >= 3 ? parts[1]!.toLowerCase() : "";
+    if (!topic || topic.length < 3 || GENERIC_CLUSTER_TOKENS.has(topic)) continue;
+    const arr = byTopic.get(topic) || [];
+    arr.push(s);
+    byTopic.set(topic, arr);
+  }
+  for (const [topic, list] of byTopic.entries()) {
+    if (list.length >= INBOX_CLUSTER_MIN_SIGNALS) {
+      for (const s of list) clusteredIds.add(s.id);
+      const keys = list.slice(0, 5).map((s) => `\`${s.key}\``).join(", ");
+      out.push({
+        code: "INBOX_SPLIT_CANDIDATE",
+        severity: "warn",
+        channel: channel.id,
+        relatedIds: list.map((s) => s.id),
+        message: `Inbox has ${list.length} active signals under topic \`${topic}\` (${keys}). Consider promoting to a dedicated channel via \`carrier_channel_new\` and rehoming them.`,
+      });
+    }
+  }
+
+  // 2. Shared-keyword clusters across remaining unclustered signals
+  const remaining = active.filter((s) => !clusteredIds.has(s.id));
+  if (remaining.length >= INBOX_CLUSTER_MIN_SIGNALS) {
+    const tokenHits = new Map<string, Signal[]>();
+    for (const s of remaining) {
+      const toks = tokenizeForJaccard(`${s.key} ${s.body}`);
+      for (const tok of toks) {
+        if (tok.length < 4 || GENERIC_CLUSTER_TOKENS.has(tok)) continue;
+        const arr = tokenHits.get(tok) || [];
+        arr.push(s);
+        tokenHits.set(tok, arr);
+      }
+    }
+    const ranked = [...tokenHits.entries()]
+      .filter(([, list]) => list.length >= INBOX_CLUSTER_MIN_SIGNALS)
+      .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+
+    for (const [tok, list] of ranked) {
+      const fresh = list.filter((s) => !clusteredIds.has(s.id));
+      if (fresh.length < INBOX_CLUSTER_MIN_SIGNALS) continue;
+      for (const s of fresh) clusteredIds.add(s.id);
+      const keys = fresh.slice(0, 5).map((s) => `\`${s.key}\``).join(", ");
+      out.push({
+        code: "INBOX_SPLIT_CANDIDATE",
+        severity: "warn",
+        channel: channel.id,
+        relatedIds: fresh.map((s) => s.id),
+        message: `Inbox has ${fresh.length} signals clustering around "${tok}" (${keys}). Consider creating a dedicated channel via \`carrier_channel_new\` and rehoming them.`,
+      });
+    }
+  }
+
+  // 3. General inbox overflow nudge when >= 5 active signals exist without a single topic cluster
+  if (out.length === 0 && active.length >= INBOX_OVERFLOW_THRESHOLD) {
+    out.push({
+      code: "INBOX_SPLIT_CANDIDATE",
+      severity: "warn",
+      channel: channel.id,
+      relatedIds: active.map((s) => s.id),
+      message: `Inbox has ${active.length} active signals (threshold: ${INBOX_OVERFLOW_THRESHOLD}). Review for recurring topics to promote into dedicated channels via \`carrier_channel_new\`.`,
+    });
+  }
+
+  return out;
 }
 
 /**
@@ -353,9 +451,10 @@ export async function checkChannel(channelId: string): Promise<Diagnostic[]> {
     }
   }
 
-  // 9. Keyword contradiction + Jaccard near-duplicate checks across active signals
+  // 9. Keyword contradiction, Jaccard near-duplicate, and inbox channel-promotion checks
   diags.push(...detectKeywordConflicts(channel, active));
   diags.push(...detectNearDuplicates(channel, active));
+  diags.push(...detectInboxSplitCandidates(channel, active));
 
   // 10. Projection size budget warning (avoid ~30k-char harness tool-output truncation)
   const projPath = channelFile(channel.id, "projection.md");

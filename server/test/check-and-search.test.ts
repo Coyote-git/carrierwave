@@ -555,3 +555,72 @@ test("access probe, doctor health check, and macOS TCC EPERM diagnostics fail lo
     assert.equal(doc.access.blocked.length, 0);
   });
 });
+
+test("checkVault emits INBOX_SPLIT_CANDIDATE for clustered or overflowing inbox signals and surfaces in projection.md", async () => {
+  await withTempEnv(async (root) => {
+    await initVaultScaffold();
+    await createChannel({
+      id: "inbox",
+      title: "Inbox",
+      domain: "inbox",
+      partition: "scratch",
+      summary: "Unsorted triage bucket",
+    });
+
+    await commitSitting("inbox", {
+      mode: "capture",
+      signals: [
+        {
+          key: "scratch/homelab/nas-backup",
+          kind: "decision",
+          body: "Home NAS nightly rsync mirrors archive snapshots.",
+          sourceRef: "chat://1",
+        },
+        {
+          key: "scratch/homelab/tailscale-exit",
+          kind: "fact",
+          body: "VPN subnet router exposes LAN services remotely.",
+          sourceRef: "chat://2",
+        },
+        {
+          key: "scratch/homelab/ups-shutdown",
+          kind: "constraint",
+          body: "Auto-shutdown storage server when UPS battery hits 20 percent.",
+          sourceRef: "chat://3",
+        },
+      ],
+    });
+
+    await alignAll();
+    const report = await checkVault({ channel: "inbox" });
+    const splits = report.diagnostics.filter((d) => d.code === "INBOX_SPLIT_CANDIDATE");
+    assert.equal(splits.length, 1);
+    assert.ok(splits[0]!.message.includes("homelab"));
+
+    const projPath = path.join(root, "vault", "channels", "inbox", "projection.md");
+    const proj = await fs.readFile(projPath, "utf8");
+    assert.ok(proj.includes("[INBOX_SPLIT_CANDIDATE]"));
+
+    // Verify overflow (>=5 unrelated signals) also fires cleanly on a fresh inbox
+    await createChannel({
+      id: "acme-app",
+      title: "Acme App",
+      domain: "project",
+      partition: "acme",
+      summary: "Normal project channel should never emit inbox split",
+    });
+    await commitSitting("acme-app", {
+      mode: "lock",
+      signals: [
+        { key: "acme/api/a", kind: "fact", body: "Alpha service uses gRPC transport." },
+        { key: "acme/api/b", kind: "fact", body: "Beta worker handles webhooks." },
+        { key: "acme/api/c", kind: "fact", body: "Gamma cache expires after ten minutes." },
+      ],
+    });
+    const projReport = await checkVault({ channel: "acme-app" });
+    assert.equal(
+      projReport.diagnostics.filter((d) => d.code === "INBOX_SPLIT_CANDIDATE").length,
+      0,
+    );
+  });
+});

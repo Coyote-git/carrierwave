@@ -185,6 +185,7 @@ export interface Diagnostic {
     | "STALE_UNREVIEWED_SIGNAL"
     | "STALE_PROJECTION"
     | "PROJECTION_OVERSIZED"
+    | "INBOX_SPLIT_CANDIDATE"
     | "PROVISIONAL_PENDING";
   severity: DiagnosticSeverity;
   channel: string;

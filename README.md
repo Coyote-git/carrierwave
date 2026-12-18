@@ -62,7 +62,7 @@ Layer 0 — Archive (Crash-safe immutable raw transcripts, outside Obsidian Sync
 
 ## Core Design Principles
 
-1. **LLM owns judgment; deterministic code owns bookkeeping.** Agents decide *what* changed and write atomic Signals (with optional bi-temporal `effectiveDate`); the deterministic engine validates keys, links `supersedes` ↔ `supersededBy`, catches Jaccard near-duplicates (`NEAR_DUPLICATE_SIGNAL`), partition leaks, expired `reviewBy` dates, 90-day stale unreviewed decisions/hypotheses (`STALE_UNREVIEWED_SIGNAL`), keyword conflicts, and oversized projections (`PROJECTION_OVERSIZED` >24k chars), compiles `projection.md` (with a live char budget meter) + `DIRECTORY.md`, and rebuilds the SQLite FTS5 + `log_rows` index.
+1. **LLM owns judgment; deterministic code owns bookkeeping.** Agents decide *what* changed and write atomic Signals (with optional bi-temporal `effectiveDate`); the deterministic engine validates keys, links `supersedes` ↔ `supersededBy`, catches Jaccard near-duplicates (`NEAR_DUPLICATE_SIGNAL`), inbox topic clusters ready for promotion (`INBOX_SPLIT_CANDIDATE`), partition leaks, expired `reviewBy` dates, 90-day stale unreviewed decisions/hypotheses (`STALE_UNREVIEWED_SIGNAL`), keyword conflicts, and oversized projections (`PROJECTION_OVERSIZED` >24k chars), compiles `projection.md` (with a live char budget meter) + `DIRECTORY.md`, and rebuilds the SQLite FTS5 + `log_rows` index.
 2. **Progressive disclosure + click-to-expand:** Load Tier 0 (`DIRECTORY.md`) → infer topic → `open <channel>` (+1 layer) → read full `signals/<id>.md`, `checkpoints/...`, or `search` Archive/Logs on demand. Long signals (>240 chars, unless `pin: true`) collapse to a 1-line headline + `→ signals/<id>.md` in `projection.md`, keeping hot projections comfortably below ~30k-char harness truncation limits with zero data loss.
 3. **Zero-loss logarithmic checkpoint eras:** Raw checkpoint files stay untouched on disk forever. `projection.md` renders the latest 4 checkpoints individually and rolls older months into logarithmic era buckets (newest 2 older months as 1-month eras, older months merged into power-of-two multi-month eras) with exact `→ expand: checkpoints/<first>.md .. <last>.md` pointers.
 4. **Provisional auto-capture + conversational lock:** Pre-compaction, idle sweeps, or overnight dreaming land Signals as `status: provisional`, surfaced in a **Needs Review** banner (and `DREAM_DIGEST.md`) until confirmed (`lock`) or dismissed (`reject`).
@@ -219,7 +219,7 @@ npm run cli -- lock acme-app --all
 npm run cli -- close acme-app <signalId> --reason "shipped"
 
 # Deterministic validation, alignment, date-range search & structured log SQL queries
-npm run cli -- check                                     # catches dup keys, Jaccard near-dups, leaks, expired reviewBy, 90d stale decisions, oversized projections
+npm run cli -- check                                     # catches dup keys, Jaccard near-dups, inbox channel-split candidates, leaks, expired reviewBy, 90d stale decisions, oversized projections
 npm run cli -- align                                     # alias: compile (rebuilds projections with live budget meter, SQLite FTS5 + typed log_rows)
 npm run cli -- search "cache window" --partition acme-app --after 2026-11-01 --before 2026-12-31
 npm run cli -- query-log alex-health workouts --after 2026-11-01 --group-by month --agg '[{"op":"count"},{"op":"avg","column":"volume"}]'
