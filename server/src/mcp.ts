@@ -269,8 +269,25 @@ const TOOLS = [
   },
   {
     name: "carrier_doctor",
-    description: "Audit Layer 0 Archive watermark completeness, uncaptured substantive sessions, index health, and vault diagnostics.",
-    inputSchema: { type: "object", properties: {} },
+    description:
+      "Run active read/write vault access probes (macOS TCC check), audit Layer 0 Archive watermark completeness, and list unknotted archived sessions with first/last prompt topic previews. Pass optional since (YYYY-MM-DD) and minTurns (e.g. 1 to include short 1-5 turn chats) for historical or outage backfill discovery.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        since: {
+          type: "string",
+          description: "Optional inclusive lower date bound (YYYY-MM-DD) for listing unknotted sessions",
+        },
+        minTurns: {
+          type: "number",
+          description: "Minimum turn count for unknotted sessions (default 6; set 1 to include short chats)",
+        },
+        limit: {
+          type: "number",
+          description: "Max unknotted sessions returned (default 15, or 50 when since is set)",
+        },
+      },
+    },
   },
   {
     name: "carrier_ingest",
@@ -541,7 +558,15 @@ async function callTool(name: string, args: Record<string, unknown>): Promise<st
       if (scopedChannels) {
         throw new Error("Access denied: carrier_doctor is disabled in scoped MCP mode.");
       }
-      return JSON.stringify(await runDoctor(), null, 2);
+      return JSON.stringify(
+        await runDoctor({
+          since: typeof args.since === "string" ? args.since : undefined,
+          minTurns: typeof args.minTurns === "number" ? args.minTurns : undefined,
+          limit: typeof args.limit === "number" ? args.limit : undefined,
+        }),
+        null,
+        2,
+      );
     }
     case "carrier_ingest": {
       if (scopedChannels) {

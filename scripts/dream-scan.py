@@ -9,9 +9,10 @@ exact `archive://<relPath>#L<line>` provenance pointers for Stage 2 LLM review.
 Also provides a bounded context expander so the Stage 2 reviewer can inspect beyond
 +-2 turns (hard-capped at +-12 turns = 25 turns max) when a snippet needs more context:
 
-  dream-scan.py                  # Scan new turns since watermark (prints NO_CANDIDATES if none)
-  dream-scan.py --since-hours 48 # Dry-run scan over last 48h without mutating watermarks
-  dream-scan.py --commit         # Advance watermarks to the last staged scan snapshot
+  dream-scan.py                    # Scan new turns since watermark (prints NO_CANDIDATES if none)
+  dream-scan.py --since 2026-12-06 # Read-only historical scan since YYYY-MM-DD (no watermark mutation)
+  dream-scan.py --since-hours 48   # Dry-run scan over last 48h without mutating watermarks
+  dream-scan.py --commit           # Advance watermarks to the last staged scan snapshot
   dream-scan.py --context <relPath> <line> [--radius 12]
                                  # Expand surrounding turns around an archive line (max radius 12)
 """
@@ -228,12 +229,20 @@ def cmd_commit() -> int:
     return 0
 
 
-def cmd_scan(since_hours: float | None, radius: int, seed_only: bool) -> int:
+def cmd_scan(
+    since_hours: float | None,
+    since_date: str | None,
+    radius: int,
+    seed_only: bool,
+) -> int:
     radius = max(1, min(radius, MAX_RADIUS))
     state = load_state()
     wm = state.get("fileLineWatermarks", {})
+    dry_run = since_hours is not None or since_date is not None
     cutoff_iso = None
-    if since_hours is not None:
+    if since_date is not None:
+        cutoff_iso = since_date.strip()
+    elif since_hours is not None:
         cutoff_iso = (
             datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=since_hours)
         ).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -256,7 +265,7 @@ def cmd_scan(since_hours: float | None, radius: int, seed_only: bool) -> int:
         if seed_only:
             continue
 
-        start_idx = 0 if since_hours is not None else wm.get(rel, 0)
+        start_idx = 0 if dry_run else wm.get(rel, 0)
         if start_idx >= total:
             continue
 
@@ -322,7 +331,7 @@ def cmd_scan(since_hours: float | None, radius: int, seed_only: bool) -> int:
         print(f"dream-scan: seeded watermarks for {len(staged_watermarks)} archive files")
         return 0
 
-    if since_hours is None:
+    if not dry_run:
         save_json(STAGED_PATH, {"watermarks": staged_watermarks})
 
     if not candidates:
@@ -355,6 +364,7 @@ def cmd_scan(since_hours: float | None, radius: int, seed_only: bool) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="CarrierWave Stage 1 Dreaming Pre-Filter")
+    ap.add_argument("--since", type=str, default=None, help="Read-only historical scan since YYYY-MM-DD (does not mutate watermarks)")
     ap.add_argument("--since-hours", type=float, default=None, help="Dry-run scan over last N hours (ignores watermarks)")
     ap.add_argument("--radius", type=int, default=DEFAULT_RADIUS, help=f"Context turns before/after (default {DEFAULT_RADIUS}, max {MAX_RADIUS})")
     ap.add_argument("--seed", action="store_true", help="Seed watermarks to current archive EOF without emitting candidates")
@@ -366,7 +376,7 @@ def main() -> int:
         return cmd_context(args.context[0], int(args.context[1]), args.radius)
     if args.commit:
         return cmd_commit()
-    return cmd_scan(args.since_hours, args.radius, args.seed)
+    return cmd_scan(args.since_hours, args.since, args.radius, args.seed)
 
 
 if __name__ == "__main__":

@@ -224,9 +224,10 @@ npm run cli -- align                                     # alias: compile (rebui
 npm run cli -- search "cache window" --partition acme-app --after 2026-11-01 --before 2026-12-31
 npm run cli -- query-log alex-health workouts --after 2026-11-01 --group-by month --agg '[{"op":"count"},{"op":"avg","column":"volume"}]'
 
-# Crash-safe Archive ingestion & completeness audit
+# Crash-safe Archive ingestion, access probes & historical session discovery
 npm run cli -- ingest --source all                       # hermes (all profiles) | claude | agy
-npm run cli -- doctor
+npm run cli -- doctor                                    # active read/write TCC probes + vault/archive health
+npm run cli -- doctor --since 2026-12-01 --min-turns 1   # list unknotted archived sessions with topic previews for backfill
 ```
 
 ---
@@ -323,5 +324,5 @@ CarrierWave is listed on [Glama MCP Servers](https://glama.ai/mcp/servers/Coyote
 
 - **`scripts/sync-archive.sh`** — Offline-safe `rsync` over Tailscale (satellite machines ↔ always-on hub → NAS mirror). Each host writes only to its own `<host>/` subfolder to guarantee zero duplicates.
 - **`scripts/install-sweeper.sh`** — Installs a macOS LaunchAgent (`com.carrierwave.ingest`) running `carrier ingest && sync-archive.sh` every 10 minutes across all local Hermes profile DBs, Claude Code JSONLs, and Antigravity CLI transcripts.
-- **`scripts/dream-scan.py`** — Stage 1 deterministic dreaming pre-filter (0 LLM tokens): scans newly appended Layer 0 Archive turns for explicit rules/lessons (`lesson learned`, `how we work`, `rule:`) and `do` / `do not` directives, emits ±2-turn candidate windows with exact `archive://<relPath>#L<line>` pointers, provides a bounded `--context <relPath> <line> --radius 12` expander (25 turns max) for Stage 2 LLM review, and uses crash-safe `--seed` / `--commit` watermarks.
+- **`scripts/dream-scan.py`** — Stage 1 deterministic dreaming pre-filter (0 LLM tokens): scans newly appended Layer 0 Archive turns for explicit rules/lessons (`lesson learned`, `how we work`, `rule:`) and `do` / `do not` directives, emits ±2-turn candidate windows with exact `archive://<relPath>#L<line>` pointers, provides a bounded `--context <relPath> <line> --radius 12` expander (25 turns max) for Stage 2 LLM review, supports read-only historical backfill via `--since YYYY-MM-DD` without mutating watermarks, and uses crash-safe `--seed` / `--commit` watermarks.
 - **`scripts/sync-soul.py`** — Keeps marker-delimited shared agent instruction blocks synced from one canonical Markdown note (`sharedSoulPath` in `~/.carrierwave/config.json` or `CARRIER_SHARED_SOUL`) across multiple local Hermes profiles.

@@ -671,10 +671,58 @@ export async function runIngest(opts: {
 // Doctor — Completeness & Hygiene Audit
 // ---------------------------------------------------------------------------
 
-export async function runDoctor() {
+export interface DoctorOptions {
+  /** Optional inclusive ISO date/timestamp lower bound (YYYY-MM-DD) for listing unknotted sessions */
+  since?: string;
+  /** Minimum turn count for unknotted sessions (default 6; pass 1 to include short 1-5 turn chats) */
+  minTurns?: number;
+  /** Maximum unknotted sessions returned (default 15, or 50 when `since` is provided) */
+  limit?: number;
+}
+
+function readSessionTopicPreviews(archiveAbsPath: string): {
+  topicPreview: string;
+  lastPromptPreview?: string;
+} {
+  try {
+    const raw = fsSync.readFileSync(archiveAbsPath, "utf8");
+    let firstUser = "";
+    let lastUser = "";
+    for (const line of raw.split("\n")) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      try {
+        const obj = JSON.parse(trimmed) as { role?: string; text?: string };
+        if (obj.role === "user" && typeof obj.text === "string" && obj.text.trim()) {
+          const clean = obj.text.replace(/\s+/g, " ").trim();
+          if (!firstUser) firstUser = clean;
+          lastUser = clean;
+        }
+      } catch {
+        /* ignore malformed line */
+      }
+    }
+    const topicPreview = firstUser.length > 100 ? firstUser.slice(0, 99).trimEnd() + "…" : firstUser;
+    const lastClean = lastUser.length > 80 ? lastUser.slice(0, 79).trimEnd() + "…" : lastUser;
+    return {
+      topicPreview,
+      ...(lastClean && lastUser !== firstUser ? { lastPromptPreview: lastClean } : {}),
+    };
+  } catch {
+    return { topicPreview: "" };
+  }
+}
+
+export async function runDoctor(opts: DoctorOptions = {}) {
   const cfg = loadConfig();
   const archivePath = getArchiveRoot();
   const indexPath = getIndexPath();
+  const minTurns = Math.max(1, Number.isFinite(opts.minTurns) ? Number(opts.minTurns) : 6);
+  const sinceIso = opts.since?.trim() || undefined;
+  const maxSessions = Math.max(
+    1,
+    Number.isFinite(opts.limit) ? Number(opts.limit) : sinceIso ? 50 : 15,
+  );
 
   // Active read+write probes FIRST so EPERM/TCC lockouts fail loud cleanly instead of crashing doctor
   const accessProbes = [
@@ -734,7 +782,7 @@ export async function runDoctor() {
     indexMtime = fsSync.statSync(indexPath).mtime.toISOString();
   }
 
-  // Find substantive archived sessions (>6 turns, >2h old) not linked from any checkpoint
+  // Find unknotted archived sessions not linked from any checkpoint
   const twoHoursAgo = Date.now() - 2 * 60 * 60 * 1000;
   const unknottedSessions: Array<{
     key: string;
@@ -743,14 +791,21 @@ export async function runDoctor() {
     lastTs: string;
     partition: string;
     archiveUri: string;
+    topicPreview: string;
+    lastPromptPreview?: string;
   }> = [];
 
   for (const [k, s] of Object.entries(state.sessionStats)) {
-    if (s.turns < 6) continue;
+    if (s.turns < minTurns) continue;
     const t = Date.parse(s.lastTs);
-    if (!Number.isNaN(t) && t > twoHoursAgo) continue;
+    if (sinceIso) {
+      if ((s.lastTs || "") < sinceIso) continue;
+    } else if (!Number.isNaN(t) && t > twoHoursAgo) {
+      continue;
+    }
     const uri = `archive://${s.archiveRelPath}`;
     if (!checkpointRefs.has(uri)) {
+      const previews = readSessionTopicPreviews(path.join(archivePath, s.archiveRelPath));
       unknottedSessions.push({
         key: k,
         source: s.source,
@@ -758,6 +813,7 @@ export async function runDoctor() {
         lastTs: s.lastTs,
         partition: s.partition,
         archiveUri: uri,
+        ...previews,
       });
     }
   }
@@ -786,7 +842,7 @@ export async function runDoctor() {
     trackedArchiveSessions: Object.keys(state.sessionStats).length,
     hermesAvailable,
     hermesUningestedMessages: hermesLag,
-    unknottedSubstantiveSessions: unknottedSessions.slice(0, 15),
+    unknottedSubstantiveSessions: unknottedSessions.slice(0, maxSessions),
     vaultCheck: {
       ok: vaultCheck.ok,
       errorCount: vaultCheck.errorCount,

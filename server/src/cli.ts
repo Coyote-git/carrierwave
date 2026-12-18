@@ -434,7 +434,20 @@ async function main() {
   }
 
   if (cmd === "doctor") {
-    console.log(JSON.stringify(await runDoctor(), null, 2));
+    const since = flagValue(rest, "since");
+    const minTurnsRaw = flagValue(rest, "min-turns");
+    const limitRaw = flagValue(rest, "limit");
+    console.log(
+      JSON.stringify(
+        await runDoctor({
+          since,
+          minTurns: minTurnsRaw ? Number(minTurnsRaw) : undefined,
+          limit: limitRaw ? Number(limitRaw) : undefined,
+        }),
+        null,
+        2,
+      ),
+    );
     return;
   }
 
