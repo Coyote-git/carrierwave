@@ -7,7 +7,7 @@ import { createChannel, initVaultScaffold } from "../src/vault.js";
 import { commitSitting, saveSignal } from "../src/signals.js";
 import { checkVault } from "../src/check.js";
 import { alignAll } from "../src/align.js";
-import { queryLogIndex, searchIndex } from "../src/index.js";
+import { indexChannel, queryLogIndex, rebuildIndex, searchIndex } from "../src/index.js";
 import { appendLogRow } from "../src/logs.js";
 import { handleMcpMessage } from "../src/mcp.js";
 import {
@@ -647,5 +647,91 @@ test("Windows/MCPB path expansion and first-run MCP carrier_directory auto-boots
       .then(() => true)
       .catch(() => false);
     assert.equal(dirExists, true);
+  });
+});
+
+test("incremental indexChannel preserves archive channelHint rows and incremental rebuildIndex tracks modified/deleted archive files", async () => {
+  await withTempEnv(async (root) => {
+    await initVaultScaffold();
+    await createChannel({
+      id: "acme-app",
+      title: "Acme App",
+      domain: "project",
+      partition: "acme",
+      summary: "Incremental indexing test",
+    });
+
+    // Seed Layer 0 archive file whose turns carry channelHint = "acme-app"
+    const archDir = path.join(root, "archive", "host", "cli", "2026-12");
+    await fs.mkdir(archDir, { recursive: true });
+    const archFile = path.join(archDir, "s1.jsonl");
+    await fs.writeFile(
+      archFile,
+      JSON.stringify({
+        ts: "2026-12-01T10:00:00Z",
+        sessionId: "s1",
+        source: "cli",
+        host: "host",
+        partition: "acme",
+        channelHint: "acme-app",
+        role: "user",
+        text: "Original sapphire archive turn for acme-app",
+      }) + "\n",
+      "utf8",
+    );
+
+    const first = await rebuildIndex();
+    assert.equal(first.archiveTurns, 1);
+
+    // Mutate channel and run incremental indexChannel() — must keep archive turn AND index new signal
+    await commitSitting("acme-app", {
+      mode: "lock",
+      signals: [
+        {
+          key: "acme/storage/engine",
+          kind: "decision",
+          body: "Switched storage backend to titanium WAL engine.",
+        },
+      ],
+    });
+    const inc = await indexChannel("acme-app");
+    assert.equal(inc.incremental, true);
+    assert.equal(inc.archiveTurns, 1);
+    assert.equal(inc.signals, 1);
+
+    const archHits = await searchIndex("sapphire", { partition: "acme" });
+    assert.equal(archHits.length, 1);
+    assert.ok(archHits[0]!.snippet.toLowerCase().includes("[sapphire]"));
+
+    const sigHits = await searchIndex("titanium", { partition: "acme" });
+    assert.equal(sigHits.length, 1);
+    assert.equal(sigHits[0]!.layer, "signal");
+
+    // Append a second turn to archive file -> incremental rebuildIndex detects size/mtime change
+    await fs.appendFile(
+      archFile,
+      JSON.stringify({
+        ts: "2026-12-02T10:00:00Z",
+        sessionId: "s1",
+        source: "cli",
+        host: "host",
+        partition: "acme",
+        channelHint: "acme-app",
+        role: "assistant",
+        text: "Appended emerald archive turn after mtime change",
+      }) + "\n",
+      "utf8",
+    );
+    const second = await rebuildIndex();
+    assert.equal(second.incremental, true);
+    assert.equal(second.archiveTurns, 2);
+    const emeraldHits = await searchIndex("emerald", { partition: "acme" });
+    assert.equal(emeraldHits.length, 1);
+
+    // Delete archive file -> incremental rebuildIndex removes stale archive turns
+    await fs.unlink(archFile);
+    const third = await rebuildIndex();
+    assert.equal(third.archiveTurns, 0);
+    assert.equal((await searchIndex("emerald", { partition: "acme" })).length, 0);
   });
 });

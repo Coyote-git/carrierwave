@@ -63,6 +63,7 @@ function positionalArgs(args: string[]): string[] {
             "--archived",
             "--skip-index",
             "--keep-noise",
+            "--force",
           ].includes(a)
         ) {
           i++;
@@ -393,6 +394,7 @@ async function main() {
     const res = await alignAll({
       channel: flagValue(rest, "channel"),
       skipIndex: hasFlag(rest, "skip-index"),
+      force: hasFlag(rest, "force"),
     });
     console.log(JSON.stringify(res, null, 2));
     return;

@@ -177,16 +177,18 @@ export async function listSignals(
   } catch {
     return [];
   }
-  const out: Signal[] = [];
-  for (const name of names) {
-    if (!name.endsWith(".md") || name.startsWith(".")) continue;
-    const id = name.slice(0, -3);
-    try {
-      out.push(await loadSignal(channelId, id));
-    } catch {
-      /* skip malformed */
-    }
-  }
+  const mdNames = names.filter((n) => n.endsWith(".md") && !n.startsWith("."));
+  const loaded = await Promise.all(
+    mdNames.map(async (name) => {
+      const id = name.slice(0, -3);
+      try {
+        return await loadSignal(channelId, id);
+      } catch {
+        return null;
+      }
+    }),
+  );
+  const out = loaded.filter((s): s is Signal => s !== null);
 
   let filtered = out;
   const want = opts.status ?? "active";

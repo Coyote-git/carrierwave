@@ -269,11 +269,21 @@ function detectKeywordConflicts(channel: Channel, active: Signal[]): Diagnostic[
   return out;
 }
 
-export async function checkChannel(channelId: string): Promise<Diagnostic[]> {
-  const cfg = loadConfig();
-  const channel = await loadChannel(channelId);
-  const personPartitions = await resolvePersonPartitions(cfg);
-  const all = await listSignals(channelId, { status: "all" });
+export interface CheckChannelContext {
+  cfg?: CarrierConfig;
+  channel?: Channel;
+  allSignals?: Signal[];
+  personPartitions?: Set<string>;
+}
+
+export async function checkChannel(
+  channelId: string,
+  ctx: CheckChannelContext = {},
+): Promise<Diagnostic[]> {
+  const cfg = ctx.cfg ?? loadConfig();
+  const channel = ctx.channel ?? (await loadChannel(channelId));
+  const personPartitions = ctx.personPartitions ?? (await resolvePersonPartitions(cfg));
+  const all = ctx.allSignals ?? (await listSignals(channelId, { status: "all" }));
   const active = all.filter((s) => isActiveStatus(s.status));
   const byId = new Map(all.map((s) => [s.id, s]));
   const diags: Diagnostic[] = [];
@@ -484,14 +494,24 @@ export async function checkVault(opts: { channel?: string } = {}): Promise<{
   infoCount: number;
   diagnostics: Diagnostic[];
 }> {
+  const cfg = loadConfig();
+  const allChannels = await listChannels({ includeArchived: true });
+  const personPartitions = cfg.personPartitions && cfg.personPartitions.length > 0
+    ? new Set(cfg.personPartitions.map((p) => p.toLowerCase()))
+    : new Set(
+        allChannels
+          .filter((ch) => ch.domain === "health" && ch.partition && !["general", "main"].includes(ch.partition))
+          .map((ch) => ch.partition.toLowerCase()),
+      );
+
   const channels = opts.channel
     ? [await loadChannel(opts.channel)]
-    : await listChannels({ includeArchived: false });
+    : allChannels.filter((ch) => ch.status !== "archived");
 
-  const diagnostics: Diagnostic[] = [];
-  for (const ch of channels) {
-    diagnostics.push(...(await checkChannel(ch.id)));
-  }
+  const perChannel = await Promise.all(
+    channels.map((ch) => checkChannel(ch.id, { cfg, channel: ch, personPartitions })),
+  );
+  const diagnostics = perChannel.flat();
 
   const errorCount = diagnostics.filter((d) => d.severity === "error").length;
   const warnCount = diagnostics.filter((d) => d.severity === "warn").length;

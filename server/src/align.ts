@@ -9,7 +9,7 @@
  */
 import fs from "node:fs/promises";
 import path from "node:path";
-import { channelFile, directoryFile } from "./paths.js";
+import { channelFile, directoryFile, logsDir } from "./paths.js";
 import { serializeFrontmatter } from "./frontmatter.js";
 import {
   listChannels,
@@ -19,10 +19,10 @@ import {
   loadDomain,
   readGeneralDoc,
 } from "./vault.js";
-import { listSignals } from "./signals.js";
+import { isActiveStatus, listSignals } from "./signals.js";
 import { listLogs } from "./logs.js";
 import { checkChannel, PROJECTION_WARN_CHARS } from "./check.js";
-import { rebuildIndex } from "./index.js";
+import { indexChannel, rebuildIndex } from "./index.js";
 import type { Checkpoint, RuleAtom, Signal, SignalKind } from "./types.js";
 
 const SIGNAL_INLINE_MAX_CHARS = 240;
@@ -257,8 +257,13 @@ export async function compileChannelProjection(
   warningCount: number;
 }> {
   const ch = await loadChannel(channelId);
-  const domainDoc = await loadDomain(ch.domain);
-  const allRules = await listRuleAtoms();
+  const [domainDoc, allRules, allSignals, logs, checkpoints] = await Promise.all([
+    loadDomain(ch.domain),
+    listRuleAtoms(),
+    listSignals(channelId, { status: "all" }),
+    listLogs(channelId),
+    listCheckpoints(channelId),
+  ]);
   const activeRules = composeRuleAtoms(
     allRules,
     ch.domain,
@@ -266,12 +271,10 @@ export async function compileChannelProjection(
     ch.rules,
   );
 
-  const activeSignals = await listSignals(channelId, { status: "active" });
+  const activeSignals = allSignals.filter((s) => isActiveStatus(s.status));
   const locked = activeSignals.filter((s) => s.status === "locked");
   const provisional = activeSignals.filter((s) => s.status === "provisional");
-  const logs = await listLogs(channelId);
-  const checkpoints = await listCheckpoints(channelId);
-  const diags = await checkChannel(channelId);
+  const diags = await checkChannel(channelId, { channel: ch, allSignals });
   const reviewDiags = diags.filter(
     (d) =>
       d.code === "EXPIRED_REVIEW_BY" ||
@@ -531,6 +534,39 @@ export async function compileDirectory(): Promise<{
     return a.localeCompare(b);
   });
 
+  const today = stamp().slice(0, 10);
+  const countLogFiles = async (chId: string): Promise<number> => {
+    try {
+      const names = await fs.readdir(logsDir(chId));
+      return names.filter((n) => n.endsWith(".md") && !n.startsWith(".")).length;
+    } catch {
+      return 0;
+    }
+  };
+
+  // Fetch per-channel directory stats concurrently without running O(N^2) full checkChannel or parsing all log tables
+  const channelStats = new Map<
+    string,
+    { locked: number; prov: number; logCount: number; expired: number }
+  >();
+  await Promise.all(
+    channels.map(async (ch) => {
+      const [active, logCount] = await Promise.all([
+        listSignals(ch.id, { status: "active" }),
+        countLogFiles(ch.id),
+      ]);
+      let locked = 0;
+      let prov = 0;
+      let expired = 0;
+      for (const s of active) {
+        if (s.status === "locked") locked++;
+        else if (s.status === "provisional") prov++;
+        if (s.reviewBy && s.reviewBy < today) expired++;
+      }
+      channelStats.set(ch.id, { locked, prov, logCount, expired });
+    }),
+  );
+
   const categoryBlocks: string[] = [];
   for (const dom of orderedDomains) {
     const list = grouped.get(dom) || [];
@@ -541,19 +577,15 @@ export async function compileDirectory(): Promise<{
       "| --- | --- | --- | --- | --- | --- |",
     ];
     for (const ch of list) {
-      const active = await listSignals(ch.id, { status: "active" });
-      const locked = active.filter((s) => s.status === "locked").length;
-      const prov = active.filter((s) => s.status === "provisional").length;
-      const logs = await listLogs(ch.id);
-      const diags = await checkChannel(ch.id);
-      const expired = diags.filter((d) => d.code === "EXPIRED_REVIEW_BY").length;
+      const st = channelStats.get(ch.id) || { locked: 0, prov: 0, logCount: 0, expired: 0 };
+      const { locked, prov, logCount, expired } = st;
       const reviewCol =
         prov > 0 || expired > 0
           ? `${prov ? `${prov} prov` : ""}${prov && expired ? ", " : ""}${expired ? `${expired} exp` : ""}`
           : "—";
       const summary = (ch.summary || ch.title).replace(/\|/g, "\\|").slice(0, 110);
       rows.push(
-        `| \`${ch.id}\` | \`${ch.partition}\` | ${locked} | ${logs.length} | ${reviewCol} | ${summary} |`,
+        `| \`${ch.id}\` | \`${ch.partition}\` | ${locked} | ${logCount} | ${reviewCol} | ${summary} |`,
       );
     }
     categoryBlocks.push(rows.join("\n"));
@@ -595,17 +627,22 @@ export async function compileDirectory(): Promise<{
 /**
  * Full deterministic alignment: recompile projections + DIRECTORY.md + derived SQLite FTS5 index.
  */
-export async function alignAll(opts: { channel?: string; skipIndex?: boolean } = {}) {
+export async function alignAll(
+  opts: { channel?: string; skipIndex?: boolean; force?: boolean } = {},
+) {
   const channels = opts.channel
     ? [await loadChannel(opts.channel)]
     : await listChannels({ includeArchived: false });
 
-  const projections = [];
-  for (const ch of channels) {
-    projections.push(await compileChannelProjection(ch.id));
-  }
+  const projections = await Promise.all(
+    channels.map((ch) => compileChannelProjection(ch.id)),
+  );
   const directory = await compileDirectory();
-  const index = opts.skipIndex ? null : await rebuildIndex();
+  const index = opts.skipIndex
+    ? null
+    : opts.channel && !opts.force
+      ? await indexChannel(opts.channel)
+      : await rebuildIndex({ force: opts.force });
 
   return {
     ok: true,
