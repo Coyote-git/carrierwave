@@ -623,6 +623,28 @@ test("checkVault emits INBOX_SPLIT_CANDIDATE for clustered or overflowing inbox 
       projReport.diagnostics.filter((d) => d.code === "INBOX_SPLIT_CANDIDATE").length,
       0,
     );
+
+    // Non-inbox channels sharing domain: "inbox" (e.g. open-loops) must NOT emit INBOX_SPLIT_CANDIDATE
+    await createChannel({
+      id: "open-loops",
+      title: "Open Loops",
+      domain: "inbox",
+      partition: "open-loops",
+      summary: "Tracked unclosed loops",
+    });
+    await commitSitting("open-loops", {
+      mode: "lock",
+      signals: [
+        { key: "open-loops/loop/one", kind: "decision", body: "Finish NAS backup script." },
+        { key: "open-loops/loop/two", kind: "decision", body: "Audit router firewall rules." },
+        { key: "open-loops/loop/three", kind: "decision", body: "Verify battery auto-shutdown threshold on storage server." },
+      ],
+    });
+    const loopsReport = await checkVault({ channel: "open-loops" });
+    assert.equal(
+      loopsReport.diagnostics.filter((d) => d.code === "INBOX_SPLIT_CANDIDATE").length,
+      0,
+    );
   });
 });
 

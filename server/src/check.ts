@@ -55,7 +55,7 @@ function tokenizeForJaccard(text: string): Set<string> {
  * inbox accumulates >= 5 active signals overall so it stays a triage bucket rather than a junk drawer.
  */
 function detectInboxSplitCandidates(channel: Channel, active: Signal[]): Diagnostic[] {
-  if (channel.id !== "inbox" && channel.domain !== "inbox") return [];
+  if (channel.id !== "inbox") return [];
   if (active.length < INBOX_CLUSTER_MIN_SIGNALS) return [];
 
   const out: Diagnostic[] = [];
